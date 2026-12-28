@@ -1,0 +1,10 @@
+[build]
+  command = "npm run build"
+  publish = "out"
+
+[build.environment]
+  NODE_VERSION = "24"
+  # The site is plain static files, so Netlify's Next.js server runtime is not needed.
+  NETLIFY_NEXT_PLUGIN_SKIP = "true"
+
+# Security headers are in out/_headers, written by scripts/write-headers.mjs during the build.
