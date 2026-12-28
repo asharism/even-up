@@ -3,6 +3,7 @@ import Link from "next/link";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import { ThemeProvider } from "next-themes";
+import { SignOutButton } from "@/components/sign-in";
 import { ThemeMenu } from "@/components/theme-menu";
 import "./globals.css";
 
@@ -37,7 +38,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 </svg>
                 Even Up
               </Link>
-              <ThemeMenu />
+              <div className="flex items-center gap-1">
+                <SignOutButton />
+                <ThemeMenu />
+              </div>
             </div>
           </header>
           <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8">{children}</main>

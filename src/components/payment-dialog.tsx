@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactElement, type ReactNode, useState } from "react";
-import { AmountInput, LabelledField, MemberSelect, SubmitButton } from "@/components/form-parts";
+import { AmountInput, FormError, LabelledField, MemberSelect, SubmitButton } from "@/components/form-parts";
 import {
   Dialog,
   DialogContent,
@@ -11,18 +11,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { FieldError, FieldGroup } from "@/components/ui/field";
+import { FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useGroup } from "@/components/use-group";
 import { useSubmit } from "@/components/use-submit";
 import type { Transfer } from "@/lib/balances";
-import { data, type Member, type Payment } from "@/lib/data";
 import { today } from "@/lib/dates";
 import { hundredthsToText } from "@/lib/money";
+import { newRow, type Payment, type RowRef, savePayment } from "@/lib/store";
 import { validatePayment } from "@/lib/validation";
 
 type Props = {
-  groupId: number;
-  members: Member[];
   /** The payment being edited. */
   payment?: Payment;
   /** Prefills a new payment. */
@@ -51,7 +50,9 @@ export function PaymentDialog({
   );
 }
 
-function PaymentForm({ groupId, members, payment, suggestion, onSaved }: Props & { onSaved: () => void }) {
+function PaymentForm({ payment, suggestion, onSaved }: Props & { onSaved: () => void }) {
+  const { group, change } = useGroup();
+  const { members } = group;
   const start = payment ?? suggestion;
   const [form, setForm] = useState(() => ({
     fromId: start?.fromId ?? members[0].id,
@@ -59,6 +60,9 @@ function PaymentForm({ groupId, members, payment, suggestion, onSaved }: Props &
     amount: start ? hundredthsToText(start.amountCents) : "",
     date: payment?.date ?? today(),
   }));
+  // Kept from when the form opened: trying again must save the same row, and a refresh in the
+  // meantime must not hide someone else's change.
+  const [row] = useState<RowRef>(() => payment ?? newRow());
   const { errors, setErrors, pending, submit, formRef } = useSubmit();
   // Errors describe the last attempt, so any change clears them.
   const update = (change: Partial<typeof form>) => {
@@ -74,7 +78,7 @@ function PaymentForm({ groupId, members, payment, suggestion, onSaved }: Props &
         e.preventDefault();
         const checked = validatePayment(form, members.map((m) => m.id));
         if (!checked.ok) return setErrors(checked.errors);
-        submit(() => data.savePayment(groupId, form, payment?.id), onSaved);
+        submit(() => change(() => savePayment(group.id, form, row)), onSaved);
       }}
       className="flex flex-col gap-4"
     >
@@ -99,7 +103,7 @@ function PaymentForm({ groupId, members, payment, suggestion, onSaved }: Props &
             <Input {...control} type="date" value={form.date} onChange={(e) => update({ date: e.target.value })} />
           )}
         </LabelledField>
-        {errors.form && <FieldError>{errors.form}</FieldError>}
+        <FormError errors={errors} />
       </FieldGroup>
       <DialogFooter>
         <SubmitButton pending={pending}>{payment ? "Save changes" : "Record payment"}</SubmitButton>

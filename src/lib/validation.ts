@@ -1,5 +1,5 @@
-// Form rules shared by the browser (inline errors) and the server (the authority).
-// Forms send the text the user typed; the server parses it again with these functions.
+// Form rules. The form uses them for inline errors, and the store runs them again on the text the
+// user typed, against the group as it is in the Sheet at that moment.
 import { allocate, formatCents, hundredthsToText, parseCents, parseHundredths } from "./money";
 
 export const SPLIT_TYPES = ["equal", "exact", "percent", "shares"] as const;
@@ -13,28 +13,28 @@ export type ExpenseForm = {
   description: string;
   amount: string;
   date: string;
-  payerId: number;
+  payerId: string;
   splitType: SplitType;
   /** Only the members taking part. `value` is ignored for equal splits. */
-  entries: { memberId: number; value: string }[];
+  entries: { memberId: string; value: string }[];
 };
 
 /** `value` keeps what the user entered: cents, hundredths of a percent, or shares. */
-export type Split = { memberId: number; amountCents: number; value: number | null };
+export type Split = { memberId: string; amountCents: number; value: number | null };
 
 export type ExpenseData = {
   description: string;
   amountCents: number;
   date: string;
-  payerId: number;
+  payerId: string;
   splitType: SplitType;
   splits: Split[];
 };
 
-export type PaymentForm = { fromId: number; toId: number; amount: string; date: string };
-export type PaymentData = { fromId: number; toId: number; amountCents: number; date: string };
+export type PaymentForm = { fromId: string; toId: string; amount: string; date: string };
+export type PaymentData = { fromId: string; toId: string; amountCents: number; date: string };
 
-const MAX_SHARES = 1000;
+export const MAX_SHARES = 1000;
 
 export function validateName(name: string, label: string): Validated<string> {
   const value = name.trim();
@@ -43,7 +43,7 @@ export function validateName(name: string, label: string): Validated<string> {
   return { ok: true, value };
 }
 
-function isRealDate(text: string): boolean {
+export function isRealDate(text: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
   const date = new Date(`${text}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
@@ -72,7 +72,7 @@ function parseEntry(type: SplitType, text: string): number | string {
 }
 
 /** `memberIds` must be in the group's member order: it decides who gets leftover cents. */
-export function validateExpense(form: ExpenseForm, memberIds: number[]): Validated<ExpenseData> {
+export function validateExpense(form: ExpenseForm, memberIds: string[]): Validated<ExpenseData> {
   const errors: Errors = {};
   const description = form.description.trim();
   if (!description) errors.description = "Enter a description.";
@@ -126,7 +126,7 @@ export function validateExpense(form: ExpenseForm, memberIds: number[]): Validat
   };
 }
 
-export function validatePayment(form: PaymentForm, memberIds: number[]): Validated<PaymentData> {
+export function validatePayment(form: PaymentForm, memberIds: string[]): Validated<PaymentData> {
   const errors: Errors = {};
   const amountCents = checkAmount(form.amount, errors);
   if (!isRealDate(form.date)) errors.date = "Enter a valid date.";

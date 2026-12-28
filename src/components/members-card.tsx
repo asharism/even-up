@@ -2,24 +2,22 @@
 
 import { PencilIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
-import { LabelledField } from "@/components/form-parts";
+import { FormError, LabelledField } from "@/components/form-parts";
 import { NameDialog } from "@/components/name-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { useGroup } from "@/components/use-group";
 import { useSubmit } from "@/components/use-submit";
-import { data, type Member } from "@/lib/data";
+import { membersInUse, newRow, removeMember, saveMember } from "@/lib/store";
 
-export function MembersCard({
-  groupId,
-  members,
-}: {
-  groupId: number;
-  members: (Member & { inUse: boolean })[];
-}) {
+export function MembersCard() {
+  const { group, change } = useGroup();
+  const { id: groupId, members } = group;
+  const inUse = membersInUse(group);
   const [name, setName] = useState("");
+  const [row, setRow] = useState(newRow);
   const { errors, pending, submit, formRef } = useSubmit();
   const removing = useSubmit();
 
@@ -46,18 +44,18 @@ export function MembersCard({
                   label="Name"
                   submitLabel="Save"
                   initialName={member.name}
-                  action={(name) => data.renameMember(groupId, member.id, name)}
+                  action={(name) => change(() => saveMember(groupId, name, member))}
                   trigger={<Button variant="ghost" size="icon-sm" aria-label={`Rename ${member.name}`} />}
                 >
                   <PencilIcon />
                 </NameDialog>
-                {!member.inUse && (
+                {!inUse.has(member.id) && (
                   <Button
                     variant="ghost"
                     size="icon-sm"
                     aria-label={`Remove ${member.name}`}
                     disabled={removing.pending}
-                    onClick={() => removing.submit(() => data.removeMember(groupId, member.id))}
+                    onClick={() => removing.submit(() => change(() => removeMember(groupId, member)))}
                   >
                     <XIcon />
                   </Button>
@@ -66,7 +64,7 @@ export function MembersCard({
             ))}
           </ul>
         )}
-        {removing.errors.form && <FieldError>{removing.errors.form}</FieldError>}
+        <FormError errors={removing.errors} />
         <form
           ref={formRef}
           noValidate
@@ -74,10 +72,16 @@ export function MembersCard({
           onSubmit={(e) => {
             e.preventDefault();
             if (pending) return;
-            submit(() => data.addMember(groupId, name), () => setName(""));
+            submit(
+              () => change(() => saveMember(groupId, name, row)),
+              () => {
+                setName("");
+                setRow(newRow());
+              },
+            );
           }}
         >
-          <LabelledField id="new-member" label="Add a person" error={errors.name ?? errors.form}>
+          <LabelledField id="new-member" label="Add a person" error={errors.name}>
             {(control) => (
               <Input
                 {...control}
@@ -93,6 +97,7 @@ export function MembersCard({
             Add
           </Button>
         </form>
+        <FormError errors={errors} />
       </CardContent>
     </Card>
   );

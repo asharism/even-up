@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactElement, type ReactNode, useState } from "react";
-import { AmountInput, LabelledField, MemberSelect, SubmitButton } from "@/components/form-parts";
+import { AmountInput, FormError, LabelledField, MemberSelect, SubmitButton } from "@/components/form-parts";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -15,20 +15,19 @@ import { FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, Fiel
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useGroup } from "@/components/use-group";
 import { useSubmit } from "@/components/use-submit";
-import { data, type Expense, type Member } from "@/lib/data";
 import { today } from "@/lib/dates";
 import { allocate, formatCents, hundredthsToText, parseCents, parseHundredths } from "@/lib/money";
+import { type Expense, type Member, newRow, type RowRef, saveExpense } from "@/lib/store";
 import { type SplitType, validateExpense } from "@/lib/validation";
 
 type Props = {
-  groupId: number;
-  members: Member[];
   /** The expense being edited. */
   expense?: Expense;
 };
 
-type Person = { memberId: number; name: string; included: boolean; value: string };
+type Person = { memberId: string; name: string; included: boolean; value: string };
 
 const SPLITS: { type: SplitType; label: string; unit?: string; hint: string }[] = [
   { type: "equal", label: "Equally", hint: "Everyone ticked pays the same." },
@@ -90,7 +89,9 @@ function remainingText(type: SplitType, amount: string, values: string[]): strin
   return left > 0 ? `${text} left to assign.` : `${text} too much.`;
 }
 
-function ExpenseForm({ groupId, members, expense, onSaved }: Props & { onSaved: () => void }) {
+function ExpenseForm({ expense, onSaved }: Props & { onSaved: () => void }) {
+  const { group, change } = useGroup();
+  const { members } = group;
   const [fields, setFields] = useState(() => ({
     description: expense?.description ?? "",
     amount: expense ? hundredthsToText(expense.amountCents) : "",
@@ -99,6 +100,9 @@ function ExpenseForm({ groupId, members, expense, onSaved }: Props & { onSaved: 
   }));
   const [splitType, setSplitType] = useState<SplitType>(expense?.splitType ?? "equal");
   const [people, setPeople] = useState(() => initialPeople(members, expense));
+  // Kept from when the form opened: trying again must save the same row, and a refresh in the
+  // meantime must not hide someone else's change.
+  const [row] = useState<RowRef>(() => expense ?? newRow());
   const { errors, setErrors, pending, submit, formRef } = useSubmit();
 
   // Errors describe the last attempt, so any change clears them.
@@ -106,7 +110,7 @@ function ExpenseForm({ groupId, members, expense, onSaved }: Props & { onSaved: 
     setFields({ ...fields, ...change });
     setErrors({});
   };
-  const updatePerson = (memberId: number, change: Partial<Person>) => {
+  const updatePerson = (memberId: string, change: Partial<Person>) => {
     setPeople(people.map((p) => (p.memberId === memberId ? { ...p, ...change } : p)));
     setErrors({});
   };
@@ -129,7 +133,7 @@ function ExpenseForm({ groupId, members, expense, onSaved }: Props & { onSaved: 
         e.preventDefault();
         const checked = validateExpense(form, members.map((m) => m.id));
         if (!checked.ok) return setErrors(checked.errors);
-        submit(() => data.saveExpense(groupId, form, expense?.id), onSaved);
+        submit(() => change(() => saveExpense(group.id, form, row)), onSaved);
       }}
       className="flex flex-col gap-4"
     >
@@ -241,7 +245,7 @@ function ExpenseForm({ groupId, members, expense, onSaved }: Props & { onSaved: 
           {remaining && <FieldDescription aria-live="polite">{remaining}</FieldDescription>}
           {errors.split && <FieldError id="split-error">{errors.split}</FieldError>}
         </FieldSet>
-        {errors.form && <FieldError>{errors.form}</FieldError>}
+        <FormError errors={errors} />
       </FieldGroup>
       <DialogFooter>
         <SubmitButton pending={pending}>{expense ? "Save changes" : "Add expense"}</SubmitButton>

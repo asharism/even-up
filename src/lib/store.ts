@@ -1,8 +1,25 @@
-import { and, asc, desc, eq, or } from "drizzle-orm";
-import type { Db } from "./db";
-import { expenses, expenseSplits, groups, members, payments } from "./schema";
+// Everything the app does to groups. Each group is one spreadsheet; its name is the file's name.
+import { netBalances } from "./balances";
+import { AppError, GoogleError, InputError } from "./errors";
+import * as api from "./google/api";
+import type { Cell } from "./google/api";
+import { formatCents } from "./money";
 import {
-  type Errors,
+  columns,
+  type DataTab,
+  decodeGroup,
+  expenseContent,
+  FormatError,
+  type GroupData,
+  memberContent,
+  newSpreadsheet,
+  paymentContent,
+  type RawRow,
+  READ_RANGES,
+  rowRange,
+  TABS,
+} from "./sheet-format";
+import {
   type ExpenseForm,
   type PaymentForm,
   type Validated,
@@ -11,14 +28,22 @@ import {
   validatePayment,
 } from "./validation";
 
-/** Input the user can correct. Anything else that throws is a bug. */
-export class InputError extends Error {
-  constructor(readonly errors: Errors) {
-    super(Object.values(errors).join(" "));
-  }
-}
+export type { BadRow, Expense, Member, Payment } from "./sheet-format";
+export type Group = GroupData & { id: string; name: string; canEdit: boolean; canDelete: boolean };
+export type GroupSummary = { id: string; name: string; shared: boolean };
 
-const formError = (message: string) => new InputError({ form: message });
+/**
+ * Which row a save is for. A form makes a new ID when it opens and keeps it, so pressing Save again
+ * after a lost connection can't add the same thing twice. `version` is the one the user was looking
+ * at; leave it out for a new row.
+ */
+export type RowRef = { id: string; version?: number };
+
+export const newRow = (): RowRef => ({ id: crypto.randomUUID() });
+
+/** Links to the notice tab, so that is what people see first. */
+export const sheetUrl = (groupId: string) =>
+  `https://docs.google.com/spreadsheets/d/${encodeURIComponent(groupId)}/edit#gid=${TABS.notice.sheetId}`;
 
 function unwrap<T>(result: Validated<T>): T {
   if (!result.ok) throw new InputError(result.errors);
@@ -27,183 +52,194 @@ function unwrap<T>(result: Validated<T>): T {
 
 // Groups
 
-export function listGroups(db: Db) {
-  const allMembers = db.select().from(members).orderBy(asc(members.id)).all();
-  return db
-    .select()
-    .from(groups)
-    .orderBy(desc(groups.id))
-    .all()
-    .map((g) => ({
-      ...g,
-      memberNames: allMembers.filter((m) => m.groupId === g.id).map((m) => m.name),
-    }));
+export async function listGroups(): Promise<GroupSummary[]> {
+  const files = await api.listSpreadsheets();
+  return files.map(({ id, name, ownedByMe }) => ({ id, name, shared: ownedByMe === false }));
 }
 
-export function getGroup(db: Db, groupId: number) {
-  const group = db.select().from(groups).where(eq(groups.id, groupId)).get();
-  if (!group) return null;
-  const expenseRows = db
-    .select()
-    .from(expenses)
-    .where(eq(expenses.groupId, groupId))
-    .orderBy(desc(expenses.date), desc(expenses.id))
-    .all();
-  const splitRows = db
-    .select({
-      expenseId: expenseSplits.expenseId,
-      memberId: expenseSplits.memberId,
-      amountCents: expenseSplits.amountCents,
-      value: expenseSplits.value,
-    })
-    .from(expenseSplits)
-    .innerJoin(expenses, eq(expenses.id, expenseSplits.expenseId))
-    .where(eq(expenses.groupId, groupId))
-    .orderBy(asc(expenseSplits.memberId))
-    .all();
-  const splitsByExpense = Map.groupBy(splitRows, (s) => s.expenseId);
+async function readData(groupId: string): Promise<GroupData> {
+  try {
+    return decodeGroup(await api.readRanges(groupId, READ_RANGES));
+  } catch (error) {
+    if (error instanceof FormatError) throw new AppError(error.message);
+    if (error instanceof GoogleError && error.kind === "rejected") {
+      throw new AppError("This spreadsheet isn't an Even Up group, or one of its tabs was renamed or deleted.");
+    }
+    throw error;
+  }
+}
+
+export async function loadGroup(groupId: string): Promise<Group> {
+  const reading = readData(groupId);
+  reading.catch(() => {}); // Drive's answer about access comes first; see the await below
+  const file = await api.getFile(groupId);
+  if (file.trashed) throw new AppError("This group is in the Google Drive trash. Restore it there to use it again.");
   return {
-    ...group,
-    members: groupMembers(db, groupId),
-    expenses: expenseRows.map((e) => ({ ...e, splits: splitsByExpense.get(e.id) ?? [] })),
-    payments: db
-      .select()
-      .from(payments)
-      .where(eq(payments.groupId, groupId))
-      .orderBy(desc(payments.date), desc(payments.id))
-      .all(),
+    ...(await reading),
+    id: file.id,
+    name: file.name,
+    canEdit: file.capabilities.canEdit,
+    canDelete: file.capabilities.canTrash,
   };
 }
 
-export type Group = NonNullable<ReturnType<typeof getGroup>>;
-export type Member = Group["members"][number];
-export type Expense = Group["expenses"][number];
-export type Payment = Group["payments"][number];
-
-export function createGroup(db: Db, name: string): number {
-  const value = unwrap(validateName(name, "group"));
-  return db.insert(groups).values({ name: value }).returning().get().id;
-}
-
-export function renameGroup(db: Db, groupId: number, name: string) {
-  const value = unwrap(validateName(name, "group"));
-  const { changes } = db.update(groups).set({ name: value }).where(eq(groups.id, groupId)).run();
-  if (changes === 0) throw formError("This group no longer exists.");
-}
-
-export function deleteGroup(db: Db, groupId: number) {
-  db.transaction((tx) => {
-    tx.delete(payments).where(eq(payments.groupId, groupId)).run();
-    tx.delete(expenses).where(eq(expenses.groupId, groupId)).run(); // cascades to splits
-    tx.delete(members).where(eq(members.groupId, groupId)).run();
-    tx.delete(groups).where(eq(groups.id, groupId)).run();
-  });
-}
-
-// Members
-
-/** In the order they were added, which also decides who gets leftover cents. */
-function groupMembers(db: Db, groupId: number) {
-  return db
-    .select()
-    .from(members)
-    .where(eq(members.groupId, groupId))
-    .orderBy(asc(members.id))
-    .all();
-}
-
-const memberIds = (db: Db, groupId: number) => groupMembers(db, groupId).map((m) => m.id);
-
-function checkMemberName(db: Db, groupId: number, name: string, ownId?: number): string {
-  const value = unwrap(validateName(name, "member"));
-  const taken = groupMembers(db, groupId).some(
-    (m) => m.id !== ownId && m.name.toLowerCase() === value.toLowerCase(),
-  );
-  if (taken) throw new InputError({ name: `${value} is already in this group.` });
-  return value;
-}
-
-export function addMember(db: Db, groupId: number, name: string): number {
-  const value = checkMemberName(db, groupId, name);
-  if (!db.select().from(groups).where(eq(groups.id, groupId)).get()) {
-    throw formError("This group no longer exists.");
-  }
-  return db.insert(members).values({ groupId, name: value }).returning().get().id;
-}
-
-export function renameMember(db: Db, groupId: number, memberId: number, name: string) {
-  const value = checkMemberName(db, groupId, name, memberId);
-  const { changes } = db
-    .update(members)
-    .set({ name: value })
-    .where(and(eq(members.id, memberId), eq(members.groupId, groupId)))
-    .run();
-  if (changes === 0) throw formError("This person is no longer in the group.");
-}
-
-export function removeMember(db: Db, groupId: number, memberId: number) {
-  const inUse =
-    db.select().from(expenses).where(eq(expenses.payerId, memberId)).get() ??
-    db.select().from(expenseSplits).where(eq(expenseSplits.memberId, memberId)).get() ??
-    db
-      .select()
-      .from(payments)
-      .where(or(eq(payments.fromId, memberId), eq(payments.toId, memberId)))
-      .get();
-  if (inUse) throw formError("This person is part of an expense or payment, so they can't be removed.");
-  db.delete(members)
-    .where(and(eq(members.id, memberId), eq(members.groupId, groupId)))
-    .run();
-}
-
-// Expenses
-
-/** Creates an expense, or replaces `expenseId` and its splits. All or nothing. */
-export function saveExpense(db: Db, groupId: number, form: ExpenseForm, expenseId?: number): number {
-  const { splits, ...row } = unwrap(validateExpense(form, memberIds(db, groupId)));
-  return db.transaction((tx) => {
-    let id: number;
-    if (expenseId === undefined) {
-      id = tx.insert(expenses).values({ ...row, groupId }).returning().get().id;
-    } else {
-      id = expenseId;
-      const { changes } = tx
-        .update(expenses)
-        .set(row)
-        .where(and(eq(expenses.id, id), eq(expenses.groupId, groupId)))
-        .run();
-      if (changes === 0) throw formError("This expense no longer exists.");
-      tx.delete(expenseSplits).where(eq(expenseSplits.expenseId, id)).run();
+export async function createGroup(name: string, appUrl: string): Promise<string> {
+  const title = unwrap(validateName(name, "group"));
+  try {
+    return (await api.createSpreadsheet(newSpreadsheet(title, appUrl))).spreadsheetId;
+  } catch (error) {
+    if (error instanceof GoogleError && error.kind === "unreachable") {
+      throw new AppError("Couldn't confirm that the group was created. Check your list of groups before trying again.");
     }
-    tx.insert(expenseSplits).values(splits.map((s) => ({ ...s, expenseId: id }))).run();
-    return id;
+    throw error;
+  }
+}
+
+export async function renameGroup(groupId: string, name: string) {
+  await api.updateFile(groupId, { name: unwrap(validateName(name, "group")) });
+}
+
+/** Moves the file to the owner's Drive trash. */
+export async function deleteGroup(groupId: string) {
+  await api.updateFile(groupId, { trashed: true });
+}
+
+// Rows
+
+const same = (a: Cell[], b: Cell[]) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Writes one row: re-reads the Sheet, checks that nobody changed the row, then saves it in a single
+ * request. `build` returns the row's content, and throws if it isn't valid for the fresh data.
+ *
+ * Sheets can't write "only if unchanged", so two people saving the same row within the moment
+ * between the read and the write can still overwrite each other.
+ */
+async function writeRow(
+  groupId: string,
+  tab: DataTab,
+  ref: RowRef,
+  build: (fresh: GroupData, current: Cell[]) => Cell[],
+  deleted = false,
+) {
+  const fresh = await readData(groupId);
+  const matches = fresh.rows[tab].get(ref.id) ?? [];
+  if (matches.length > 1) {
+    throw new AppError(`Two rows in the ${TABS[tab].title} tab have the same ID. Remove one in Google Sheets first.`);
+  }
+  const current = matches.at(0);
+  const content = build(fresh, current?.content ?? []);
+  const rowFor = (version: number) => [ref.id, version, deleted, ...content];
+  const isSaved = (row: RawRow | undefined, version: number) =>
+    row !== undefined && same([ref.id, row.version, row.deleted, ...row.content], rowFor(version));
+
+  // An earlier try can have reached Google even though its answer never came back.
+  if (isSaved(current, (ref.version ?? 0) + 1)) return;
+
+  // A new row that is already there came from an earlier try, and the user has edited the form since.
+  const base = ref.version ?? (current ? 1 : 0);
+  if (base > 0) {
+    if (!current || current.deleted === true) {
+      throw new AppError("Someone else deleted this while you had it open. Nothing was saved.");
+    }
+    if (current.version !== base) {
+      throw new AppError(
+        "Someone else changed this while you had it open. Nothing was saved. Close this and open it again to see their version.",
+      );
+    }
+  }
+
+  try {
+    if (current) await api.writeRange(groupId, rowRange(tab, current.row), [rowFor(base + 1)]);
+    else await api.appendRow(groupId, columns(tab), rowFor(1));
+  } catch (error) {
+    if (!(error instanceof GoogleError) || error.kind !== "unreachable") throw error;
+    // Google may have saved it before the connection failed. Look, and never just send it again.
+    const after = await readData(groupId).catch(() => null);
+    if (!after) {
+      throw new AppError("Couldn't confirm that this was saved. Try again; it won't be added twice.");
+    }
+    if (!isSaved(after.rows[tab].get(ref.id)?.at(0), base + 1)) throw error;
+  }
+}
+
+const deleteRow = (groupId: string, tab: DataTab, ref: Required<RowRef>) =>
+  writeRow(groupId, tab, ref, (_, current) => current, true);
+
+const ids = (data: GroupData) => data.members.map((m) => m.id);
+const names = (data: GroupData) => new Map(data.members.map((m) => [m.id, m.name]));
+
+export function saveMember(groupId: string, name: string, ref: RowRef) {
+  return writeRow(groupId, "members", ref, (fresh) => {
+    const value = unwrap(validateName(name, "member"));
+    const taken = fresh.members.some((m) => m.id !== ref.id && m.name.toLowerCase() === value.toLowerCase());
+    if (taken) throw new InputError({ name: `${value} is already in this group.` });
+    return memberContent(value);
   });
 }
 
-export function deleteExpense(db: Db, groupId: number, expenseId: number) {
-  db.delete(expenses)
-    .where(and(eq(expenses.id, expenseId), eq(expenses.groupId, groupId)))
-    .run();
+/** Everyone an expense or payment refers to, including rows that couldn't be read. */
+export function membersInUse(data: GroupData): Set<string> {
+  const mentioned = [...data.rows.expenses.values(), ...data.rows.payments.values()]
+    .flat()
+    .filter((row) => row.deleted !== true)
+    .map((row) => row.content.join("\n"))
+    .join("\n");
+  return new Set(ids(data).filter((id) => mentioned.includes(id)));
 }
 
-// Payments
-
-export function savePayment(db: Db, groupId: number, form: PaymentForm, paymentId?: number): number {
-  const row = unwrap(validatePayment(form, memberIds(db, groupId)));
-  if (paymentId === undefined) {
-    return db.insert(payments).values({ ...row, groupId }).returning().get().id;
-  }
-  const { changes } = db
-    .update(payments)
-    .set(row)
-    .where(and(eq(payments.id, paymentId), eq(payments.groupId, groupId)))
-    .run();
-  if (changes === 0) throw formError("This payment no longer exists.");
-  return paymentId;
+export function removeMember(groupId: string, ref: Required<RowRef>) {
+  return writeRow(
+    groupId,
+    "members",
+    ref,
+    (fresh, current) => {
+      if (membersInUse(fresh).has(ref.id)) {
+        throw new AppError("This person is part of an expense or payment, so they can't be removed.");
+      }
+      return current;
+    },
+    true,
+  );
 }
 
-export function deletePayment(db: Db, groupId: number, paymentId: number) {
-  db.delete(payments)
-    .where(and(eq(payments.id, paymentId), eq(payments.groupId, groupId)))
-    .run();
+export function saveExpense(groupId: string, form: ExpenseForm, ref: RowRef) {
+  return writeRow(groupId, "expenses", ref, (fresh) =>
+    expenseContent(unwrap(validateExpense(form, ids(fresh))), names(fresh)),
+  );
+}
+
+export const deleteExpense = (groupId: string, ref: Required<RowRef>) => deleteRow(groupId, "expenses", ref);
+
+export function savePayment(groupId: string, form: PaymentForm, ref: RowRef) {
+  return writeRow(groupId, "payments", ref, (fresh) =>
+    paymentContent(unwrap(validatePayment(form, ids(fresh))), names(fresh)),
+  );
+}
+
+export const deletePayment = (groupId: string, ref: Required<RowRef>) => deleteRow(groupId, "payments", ref);
+
+/**
+ * Rewrites the Balances tab for people reading the Sheet. The app never reads it. It can't follow
+ * edits made by hand, so it says when it was worked out.
+ */
+export async function writeBalancesTab(group: Group, now = new Date()) {
+  const nets = new Map(
+    netBalances(ids(group), group.expenses, group.payments).map((n) => [n.memberId, n.cents]),
+  );
+  const lines: Cell[][] = [
+    [`Worked out by Even Up on ${now.toISOString().slice(0, 16).replace("T", " ")} UTC. This may be out of date: it ignores edits made in this file. Open Even Up for current balances.`, "", ""],
+    group.badRows.length > 0
+      ? [`${group.badRows.length} row(s) with problems were left out. Open Even Up for details.`, "", ""]
+      : ["", "", ""],
+    ["Person", "Standing", "Amount"],
+    ...group.members.map((m) => {
+      const cents = nets.get(m.id)!;
+      return [m.name, cents > 0 ? "is owed" : cents < 0 ? "owes" : "even", formatCents(Math.abs(cents))];
+    }),
+  ];
+  // Members are never erased from their tab, so this many lines also covers anyone since removed.
+  const height = 3 + [...group.rows.members.values()].flat().length;
+  while (lines.length < height) lines.push(["", "", ""]);
+  await api.writeRange(group.id, `${TABS.balances.title}!A1:C${lines.length}`, lines);
 }

@@ -1,0 +1,160 @@
+// A stand-in for the parts of the Sheets and Drive APIs that Even Up calls, for tests only.
+// It answers at the HTTP level, so everything above `fetch` is the real code.
+
+type Cell = string | number | boolean;
+type Tab = { sheetId: number; title: string; index: number; values: Cell[][] };
+type File = {
+  id: string;
+  name: string;
+  owner: string;
+  trashed: boolean;
+  tabs: Tab[];
+  /** Everything sent to spreadsheets.create. */
+  created: Created;
+  editors: Set<string>;
+  viewers: Set<string>;
+  /** Users who created the file with the app or chose it in Picker, as drive.file requires. */
+  opened: Set<string>;
+};
+type Created = {
+  properties: { title: string };
+  sheets: {
+    properties: { sheetId: number; title: string; index: number };
+    data: { rowData: { values: { userEnteredValue: Record<string, Cell>; userEnteredFormat?: object }[] }[] }[];
+    protectedRanges?: { range: { sheetId: number }; warningOnly?: boolean }[];
+  }[];
+};
+type Reply = { status: number; body: unknown };
+
+/** What goes wrong with a request: an error status, no connection, or a lost answer. */
+export type Fault = Reply | "offline" | "answer lost";
+export type FakeRequest = { method: string; url: string; body?: unknown };
+
+const error = (status: number, reason: string): Reply => ({
+  status,
+  body: { error: { code: status, errors: [{ reason }], message: reason } },
+});
+
+export class FakeGoogle {
+  files = new Map<string, File>();
+  requests: FakeRequest[] = [];
+  /** Token → user. Remove one to make it expire. */
+  tokens = new Map<string, string>();
+  /** Return a fault to make a request fail. */
+  fault: (request: FakeRequest) => Fault | undefined = () => undefined;
+  /** Runs before a request is answered, to act as another person in the meantime. */
+  before: (request: FakeRequest) => void = () => {};
+
+  /** Returns null when the connection fails. */
+  handle(method: string, url: string, authorization: string | undefined, bodyText?: string): Reply | null {
+    const request = { method, url, body: bodyText ? JSON.parse(bodyText) : undefined };
+    this.requests.push(request);
+    this.before(request);
+    const fault = this.fault(request);
+    if (fault === "offline") return null;
+    if (fault && fault !== "answer lost") return fault;
+    const user = this.tokens.get(authorization?.replace("Bearer ", "") ?? "");
+    const reply = user ? this.answer(request, user) : error(401, "authError");
+    return fault === "answer lost" ? null : reply;
+  }
+
+  fetch = async (url: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
+    const authorization = new Headers(init.headers).get("Authorization") ?? undefined;
+    const reply = this.handle(init.method ?? "GET", String(url), authorization, init.body as string | undefined);
+    if (!reply) throw new TypeError("Failed to fetch");
+    return Response.json(reply.body, { status: reply.status });
+  };
+
+  tab(id: string, title: string): Cell[][] {
+    return this.files.get(id)!.tabs.find((t) => t.title === title)!.values;
+  }
+
+  private answer({ method, url, body }: FakeRequest, user: string): Reply {
+    const { hostname, pathname, searchParams } = new URL(url);
+    if (hostname === "www.googleapis.com") return this.drive(method, pathname, searchParams, body, user);
+
+    const [, id, action] = /^\/v4\/spreadsheets(?:\/([^/]+)\/(.+))?$/.exec(decodeURIComponent(pathname)) ?? [];
+    if (method === "POST" && !id) return this.create(body as Created, user);
+    const file = this.files.get(id);
+    if (!file || !file.opened.has(user) || !this.canRead(file, user)) return error(403, "forbidden");
+
+    if (method === "GET" && action === "values:batchGet") {
+      if (searchParams.get("valueRenderOption") !== "UNFORMATTED_VALUE") throw new Error("Expected raw values");
+      const found = searchParams.getAll("ranges").map((range) => this.range(file, range));
+      if (found.some((r) => !r)) return error(400, "badRequest"); // unable to parse range
+      return { status: 200, body: { valueRanges: found.map((r) => ({ values: r!.tab.values.slice(r!.from, r!.to).map((row) => row.slice(0, r!.width)) })) } };
+    }
+
+    if (!this.canEdit(file, user)) return error(403, "forbidden");
+    if (searchParams.get("valueInputOption") !== "RAW") throw new Error("Writes must be RAW");
+    const { values } = structuredClone(body) as { values: Cell[][] };
+    const [, name, append] = /^values\/(.+?)(:append)?$/.exec(action)!;
+    const target = this.range(file, name);
+    if (!target) return error(400, "badRequest");
+    if (append) {
+      if (searchParams.get("insertDataOption") !== "INSERT_ROWS") throw new Error("Appends must insert rows");
+      target.tab.values.push(...values);
+    } else {
+      values.forEach((row, i) => (target.tab.values[target.from + i] = row));
+    }
+    return { status: 200, body: {} };
+  }
+
+  private range(file: File, a1: string) {
+    const [, title, from, lastColumn, to] = /^(\w+)!A(\d*):([A-Z])(\d*)$/.exec(a1) ?? [];
+    const tab = file.tabs.find((t) => t.title === title);
+    return tab && { tab, from: from ? Number(from) - 1 : 0, to: to ? Number(to) : undefined, width: lastColumn.charCodeAt(0) - 64 };
+  }
+
+  private canEdit = (file: File, user: string) => file.owner === user || file.editors.has(user);
+  private canRead = (file: File, user: string) => this.canEdit(file, user) || file.viewers.has(user);
+
+  private create(created: Created, user: string): Reply {
+    const id = `sheet-${this.files.size + 1}`;
+    this.files.set(id, {
+      id,
+      name: created.properties.title,
+      owner: user,
+      trashed: false,
+      created,
+      tabs: created.sheets.map(({ properties, data }) => ({
+        ...properties,
+        values: data[0].rowData.map((row) => row.values.map((v) => Object.values(v.userEnteredValue)[0])),
+      })),
+      editors: new Set(),
+      viewers: new Set(),
+      opened: new Set([user]),
+    });
+    return { status: 200, body: { spreadsheetId: id } };
+  }
+
+  private drive(method: string, path: string, query: URLSearchParams, body: unknown, user: string): Reply {
+    const visible = (f: File) => f.opened.has(user) && this.canRead(f, user);
+    const id = /^\/drive\/v3\/files\/([^/]+)$/.exec(path)?.[1];
+    if (!id) {
+      const files = [...this.files.values()].filter((f) => visible(f) && !f.trashed);
+      return {
+        status: 200,
+        body: { files: files.map((f) => ({ id: f.id, name: f.name, ownedByMe: f.owner === user })) },
+      };
+    }
+    const file = this.files.get(decodeURIComponent(id));
+    if (!file || !visible(file)) return error(404, "notFound");
+    if (method === "PATCH") {
+      const change = body as { name?: string; trashed?: boolean };
+      const allowed = change.trashed === undefined ? this.canEdit(file, user) : file.owner === user;
+      if (!allowed) return error(403, "insufficientFilePermissions");
+      Object.assign(file, change);
+      return { status: 200, body: { id: file.id } };
+    }
+    return {
+      status: 200,
+      body: {
+        id: file.id,
+        name: file.name,
+        trashed: file.trashed,
+        capabilities: { canEdit: this.canEdit(file, user), canTrash: file.owner === user },
+      },
+    };
+  }
+}

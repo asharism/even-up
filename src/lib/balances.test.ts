@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { directDebts, type Net, netBalances, simplifiedPayments, type Transfer } from "./balances";
 import { allocate } from "./money";
 
-const [ANA, BO, CY, DEE] = [1, 2, 3, 4];
+const [ANA, BO, CY, DEE] = ["ana", "bo", "cy", "dee"];
 
-function expense(payerId: number, amountCents: number, participants: number[]) {
+function expense(payerId: string, amountCents: number, participants: string[]) {
   const parts = allocate(amountCents, participants.map(() => 1));
   return {
     payerId,

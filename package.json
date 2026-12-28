@@ -4,19 +4,15 @@
   "private": true,
   "scripts": {
     "dev": "next dev -H localhost",
-    "build": "next build",
-    "start": "next start -H localhost",
+    "build": "next build && node scripts/write-headers.mjs",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run",
-    "db:generate": "drizzle-kit generate"
+    "test": "vitest run"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
-    "better-sqlite3": "^13.2.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
-    "drizzle-orm": "^0.45.4",
     "geist": "^1.10.0",
     "lucide-react": "^1.96.0",
     "next": "16.5.3",
@@ -28,22 +24,14 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^4.1.12"
-  },
-  "allowScripts": {
-    "better-sqlite3@13.2.0": true,
-    "esbuild@0.18.20": true,
-    "esbuild@0.25.12": true,
-    "esbuild@0.28.2": true
   },
   "description": "Personal expense-splitting app",
   "engines": {

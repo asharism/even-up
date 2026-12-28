@@ -1,21 +1,21 @@
 type ExpenseLike = {
-  payerId: number;
+  payerId: string;
   amountCents: number;
-  splits: { memberId: number; amountCents: number }[];
+  splits: { memberId: string; amountCents: number }[];
 };
-type PaymentLike = { fromId: number; toId: number; amountCents: number };
+type PaymentLike = { fromId: string; toId: string; amountCents: number };
 
-export type Transfer = { fromId: number; toId: number; amountCents: number };
-export type Net = { memberId: number; cents: number };
+export type Transfer = { fromId: string; toId: string; amountCents: number };
+export type Net = { memberId: string; cents: number };
 
 /** Positive: the group owes this member. Negative: the member owes the group. Sums to zero. */
 export function netBalances(
-  memberIds: number[],
+  memberIds: string[],
   expenses: ExpenseLike[],
   payments: PaymentLike[],
 ): Net[] {
   const net = new Map(memberIds.map((id) => [id, 0]));
-  const add = (id: number, cents: number) => net.set(id, net.get(id)! + cents);
+  const add = (id: string, cents: number) => net.set(id, net.get(id)! + cents);
   for (const expense of expenses) {
     add(expense.payerId, expense.amountCents);
     for (const split of expense.splits) add(split.memberId, -split.amountCents);
@@ -29,12 +29,12 @@ export function netBalances(
 
 /** Who owes whom from the actual expenses and payments, netted within each pair only. */
 export function directDebts(
-  memberIds: number[],
+  memberIds: string[],
   expenses: ExpenseLike[],
   payments: PaymentLike[],
 ): Transfer[] {
   const owed = new Map<string, number>();
-  const add = (from: number, to: number, cents: number) =>
+  const add = (from: string, to: string, cents: number) =>
     owed.set(`${from}>${to}`, (owed.get(`${from}>${to}`) ?? 0) + cents);
   for (const expense of expenses)
     for (const split of expense.splits) add(split.memberId, expense.payerId, split.amountCents);

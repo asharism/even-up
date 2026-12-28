@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactElement, type ReactNode, useState } from "react";
-import { LabelledField, SubmitButton } from "@/components/form-parts";
+import { FormError, LabelledField, SubmitButton } from "@/components/form-parts";
 import {
   Dialog,
   DialogContent,
@@ -10,17 +10,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { FieldError, FieldGroup } from "@/components/ui/field";
+import { FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useSubmit } from "@/components/use-submit";
-import type { SaveResult } from "@/lib/data";
 
 type Props = {
   title: string;
   label: string;
   submitLabel: string;
   initialName?: string;
-  action: (name: string) => Promise<SaveResult>;
+  action: (name: string) => Promise<void>;
 };
 
 /** One-field dialog for naming a group or a member. */
@@ -45,6 +44,8 @@ export function NameDialog({
 
 function NameForm({ label, submitLabel, initialName = "", action, onSaved }: Omit<Props, "title"> & { onSaved: () => void }) {
   const [name, setName] = useState(initialName);
+  // Kept from when the dialog opened, so a refresh in the meantime can't hide someone else's change.
+  const [save] = useState(() => action);
   const { errors, pending, submit, formRef } = useSubmit();
   return (
     <form
@@ -52,7 +53,7 @@ function NameForm({ label, submitLabel, initialName = "", action, onSaved }: Omi
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        submit(() => action(name), onSaved);
+        submit(() => save(name), onSaved);
       }}
       className="flex flex-col gap-4"
     >
@@ -62,7 +63,7 @@ function NameForm({ label, submitLabel, initialName = "", action, onSaved }: Omi
             <Input {...control} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
           )}
         </LabelledField>
-        {errors.form && <FieldError>{errors.form}</FieldError>}
+        <FormError errors={errors} />
       </FieldGroup>
       <DialogFooter>
         <SubmitButton pending={pending}>{submitLabel}</SubmitButton>

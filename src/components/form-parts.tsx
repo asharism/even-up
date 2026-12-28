@@ -1,12 +1,14 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { SignInButton, useAuthStatus } from "@/components/sign-in";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
-import type { Member } from "@/lib/data";
+import type { Member } from "@/lib/store";
+import type { Errors } from "@/lib/validation";
 
 /** Props that tie a control to its label and inline error. */
 type ControlProps = { id: string; "aria-invalid"?: true; "aria-describedby"?: string };
@@ -56,13 +58,13 @@ export function MemberSelect({
   value,
   onChange,
   ...control
-}: ControlProps & { members: Member[]; value: number; onChange: (id: number) => void }) {
+}: ControlProps & { members: Member[]; value: string; onChange: (id: string) => void }) {
   return (
     <NativeSelect
       {...control}
       className="w-full"
       value={value}
-      onChange={(e) => onChange(Number(e.target.value))}
+      onChange={(e) => onChange(e.target.value)}
     >
       {members.map((m) => (
         <NativeSelectOption key={m.id} value={m.id}>
@@ -70,6 +72,22 @@ export function MemberSelect({
         </NativeSelectOption>
       ))}
     </NativeSelect>
+  );
+}
+
+/** A problem that belongs to no single field. Signing in again here keeps what was typed. */
+export function FormError({ errors }: { errors: Errors }) {
+  const status = useAuthStatus();
+  if (!errors.form) return null;
+  if (!errors.signedOut) return <FieldError>{errors.form}</FieldError>;
+  if (status === "signed-in") {
+    return <FieldDescription role="status">You&apos;re signed in again. Nothing was saved yet, so try again now.</FieldDescription>;
+  }
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <FieldError>{errors.form}</FieldError>
+      <SignInButton>Sign in again</SignInButton>
+    </div>
   );
 }
 

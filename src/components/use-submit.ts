@@ -1,11 +1,20 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import type { SaveResult } from "@/lib/data";
+import { AppError, GoogleError, InputError } from "@/lib/errors";
 import type { Errors } from "@/lib/validation";
 
-/** Runs a data change, tracks pending state and moves focus to the first invalid field. */
+function toErrors(error: unknown): Errors {
+  if (error instanceof InputError) return error.errors;
+  if (error instanceof GoogleError && error.kind === "signed-out") {
+    return { form: error.message, signedOut: "yes" };
+  }
+  if (error instanceof AppError) return { form: error.message };
+  console.error(error);
+  return { form: "Something went wrong in Even Up, so this may not be saved. Reload the page to check." };
+}
+
+/** Runs a change, tracks pending state and moves focus to the first invalid field. */
 export function useSubmit() {
   const [errors, setErrors] = useState<Errors>({});
   const [pending, startTransition] = useTransition();
@@ -17,15 +26,14 @@ export function useSubmit() {
     }
   }, [errors]);
 
-  function submit(action: () => Promise<SaveResult>, onSaved?: () => void) {
+  function submit(action: () => Promise<void>, onSaved?: () => void) {
     startTransition(async () => {
       try {
-        const result = await action();
-        setErrors(result.ok ? {} : result.errors);
-        if (result.ok) onSaved?.();
+        await action();
+        setErrors({});
+        onSaved?.();
       } catch (error) {
-        unstable_rethrow(error); // lets redirects through
-        setErrors({ form: "That didn't save. Check that Even Up is still running, then try again." });
+        setErrors(toErrors(error));
       }
     });
   }
