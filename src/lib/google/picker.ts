@@ -1,6 +1,6 @@
 import { AppError } from "../errors";
 import { getToken } from "./auth";
-import { config } from "./config";
+import { config, missingConfig } from "./config";
 import { loadScript } from "./load-script";
 
 async function loadPicker() {
@@ -19,6 +19,9 @@ async function loadPicker() {
  * open a file that someone else created. Resolves to false when they cancel.
  */
 export async function pickFile(fileId: string): Promise<boolean> {
+  if (missingConfig.length > 0) {
+    throw new AppError("This site isn't set up to open shared groups yet. Ask whoever runs it.");
+  }
   await loadPicker();
   const picker = window.google!.picker!;
   const token = getToken();

@@ -2,6 +2,7 @@
 
 import { LogInIcon, SettingsIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -14,7 +15,7 @@ import {
 import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { auth, type AuthStatus, loadSignIn, signIn, signOut } from "@/lib/google/auth";
-import { missingConfig } from "@/lib/google/config";
+import { config, missingConfig } from "@/lib/google/config";
 
 export function useAuthStatus(): AuthStatus {
   return useSyncExternalStore(auth.subscribe, auth.getStatus, () => "signed-out");
@@ -72,7 +73,7 @@ export function SignOutButton() {
 /** Shows its children once someone has signed in, and keeps them when the session expires. */
 export function RequireSignIn({ children }: { children: ReactNode }) {
   const status = useAuthStatus();
-  if (missingConfig.length > 0) {
+  if (!config.clientId) {
     return (
       <Empty className="border">
         <EmptyHeader>
@@ -97,7 +98,22 @@ export function RequireSignIn({ children }: { children: ReactNode }) {
       </Empty>
     );
   }
-  if (status !== "signed-out") return children;
+  if (status !== "signed-out") {
+    return (
+      <>
+        {missingConfig.length > 0 && (
+          <Alert>
+            <SettingsIcon />
+            <AlertTitle>Opening shared groups isn&apos;t set up yet</AlertTitle>
+            <AlertDescription>
+              Your own groups work. Invite links need {missingConfig.join(" and ")}. See the README.
+            </AlertDescription>
+          </Alert>
+        )}
+        {children}
+      </>
+    );
+  }
   return (
     <Empty className="border">
       <EmptyHeader>

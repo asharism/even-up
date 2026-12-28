@@ -44,7 +44,9 @@ npm run dev                  # http://localhost:3000, reachable from this comput
 | `NEXT_PUBLIC_GOOGLE_API_KEY` | API key from step 5 |
 | `NEXT_PUBLIC_GOOGLE_APP_ID` | Project number from step 1 |
 
-If any is missing, the app says which.
+If any is missing, the app says which. Without the API key or the project number everything works
+except opening groups that other people share. The address must be exactly `http://localhost:3000`, so
+the app won't start on another port if that one is taken.
 
 ## Put it on Netlify
 
