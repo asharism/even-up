@@ -1,21 +1,82 @@
 # Even Up
 
-Split shared costs with people you know and see who owes whom. It runs on your own computer, for
-one person, in US dollars.
+Split shared costs with people you know and see who owes whom, in US dollars.
+
+Even Up is a static website with no server and no database. Each group is a Google Sheet in its
+creator's Drive. The browser talks to Google directly, and the app can open only the files it created
+or that you chose for it (the `drive.file` permission).
+
+## Google Cloud setup
+
+You need this once, in any Google account. None of these values is a secret: they are visible in the
+finished site, and the restrictions below are what protect them.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project. Note its
+   **project number**, shown on the dashboard.
+2. Under **APIs & Services > Library**, enable **Google Sheets API**, **Google Drive API** and
+   **Google Picker API**.
+3. Under **Google Auth Platform**, set up the consent screen with the audience **External**. Under
+   **Data access**, add only the scope `https://www.googleapis.com/auth/drive.file`.
+4. Under **Clients**, create a **Web application** client. Add your site addresses as **Authorized
+   JavaScript origins**: `http://localhost:3000` and later `https://YOUR-SITE.netlify.app`. No
+   redirect address is needed, and Even Up never uses the client secret.
+5. Under **APIs & Services > Credentials**, create an **API key** and restrict it:
+   - Websites: `http://localhost:3000/*`, `https://YOUR-SITE.netlify.app/*` and
+     `https://docs.google.com/*`. Picker runs on that last one and fails without it.
+   - APIs: Google Picker API only.
+6. Under **Audience**, either add everyone's Google account as a test user (up to 100, and Google
+   makes them approve the app again every 7 days), or press **Publish app**. `drive.file` is a
+   non-sensitive scope, so it needs only Google's basic verification.
+
+## Run it on your computer
 
 Needs Node.js 22 or newer.
 
 ```sh
 npm install
-npm run dev        # http://localhost:3000, reachable from this computer only
+cp .env.example .env.local   # then fill in the three values
+npm run dev                  # http://localhost:3000, reachable from this computer only
 ```
 
-For everyday use, the production build is faster:
+| Setting | Value |
+| --- | --- |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Client ID from step 4 |
+| `NEXT_PUBLIC_GOOGLE_API_KEY` | API key from step 5 |
+| `NEXT_PUBLIC_GOOGLE_APP_ID` | Project number from step 1 |
 
-```sh
-npm run build
-npm start
-```
+If any is missing, the app says which.
+
+## Put it on Netlify
+
+1. Create a Netlify site from this repository. `netlify.toml` already has the build command, the
+   folder to publish (`out`) and the Node version.
+2. Add the three settings above as environment variables. They are built into the site, so **deploy
+   again after changing them**.
+3. Add the site's address to the client (step 4) and the API key (step 5).
+
+The build also writes `out/_headers` with the security headers, including a Content-Security-Policy
+that allows only this site and the Google addresses it needs.
+
+## Share a group
+
+1. Open the group and press **Open in Google Sheets**. Use Google's **Share** button to add each
+   person's Google account as an **Editor**.
+2. Send them the invite link shown in the group.
+3. The first time, they sign in, press **Choose the file** and select the group's Sheet. Google
+   requires this once per person before the app may open a file someone else made. After that the
+   group is in their list.
+
+The link alone gives nobody access. To remove someone, stop sharing the Sheet with them.
+
+## Your data
+
+- Make changes in the app, not in the Sheet. The first tab says so, and the other tabs show a warning.
+- If a row was changed by hand and no longer makes sense, the app names it and leaves it out of the
+  balances. **File > Version history** in Google Sheets can restore an earlier copy.
+- To back a group up, use **File > Make a copy** or **File > Download** in Google Sheets.
+- Deleting a group moves its Sheet to the creator's Drive trash.
+- Signing in lasts about an hour and ends when the page is reloaded, because the app never stores
+  Google's token.
 
 ## Checks
 
@@ -23,13 +84,5 @@ npm start
 npm run lint
 npm run typecheck
 npm test
+npm run build      # writes the site to out/
 ```
-
-## Your data
-
-Everything is in one SQLite file, `data/even-up.db`, created on first run and ignored by git. To use
-another file, set `EVEN_UP_DB=/path/to/file.db`.
-
-To back it up, stop the app and copy the file. To restore, stop the app and copy it back.
-
-Where data is stored is under review; see `implementation-notes.md`.
