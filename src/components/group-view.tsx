@@ -83,7 +83,7 @@ export function GroupView() {
       <div className="flex flex-col gap-3">
         <Link
           href="/"
-          className="flex w-fit items-center gap-1.5 rounded-md pointer-coarse:-my-3 pointer-coarse:min-h-11 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="flex w-fit items-center gap-1.5 rounded-md pointer-coarse:-my-3 pointer-coarse:min-h-11 text-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring"
         >
           <ArrowLeftIcon className="size-4" aria-hidden="true" />
           All groups
@@ -302,7 +302,7 @@ export function GroupView() {
 }
 
 const ROW =
-  "-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
+  "-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring";
 
 function ExpenseRow({ expense, people }: { expense: Expense; people: People }) {
   const equalForAll = expense.splitType === "equal" && expense.splits.length === people.names.size;

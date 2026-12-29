@@ -26,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4">
               <Link
                 href="/"
-                className="flex items-center gap-2 rounded-md font-semibold pointer-coarse:min-h-11 tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex items-center gap-2 rounded-md font-semibold pointer-coarse:min-h-11 tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring"
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6">
                   <rect width="24" height="24" rx="6" className="fill-primary" />

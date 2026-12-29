@@ -113,6 +113,17 @@ the user opened, then writes one row.
 - A blank payment starts with the settle-up payment that involves you, so if you are owed money someone
   else is the payer. Otherwise it starts from you.
 
+## The olive accent
+
+- The colors are the shadcn variables in `globals.css`: `--primary` is the accent, `--ring` a different
+  lightness of it so a focused olive button still shows its ring. `icon.svg` repeats the light value.
+  `--accent` stays neutral: in shadcn it is the menu hover background.
+- Variables alone couldn't reach 4.5:1 for text and 3:1 for edges and focus, so the shared components
+  changed a little: focus rings are solid, not half transparent; the primary hover is 90%, not 80%;
+  outline buttons use the darker `--input` edge. In dark mode that also makes field backgrounds a bit lighter.
+- "Is owed" amounts keep their bluer green, and the words beside them carry the meaning. Notices are
+  neutral so they don't look like a button.
+
 ## To check once the real Google client exists
 
 Everything above was tested against the fake. Google's real sign-in and Picker scripts were loaded with

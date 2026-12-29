@@ -31,7 +31,7 @@ export function Notice() {
       className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center text-sm md:bottom-6"
     >
       {notice && (
-        <span className="flex max-w-full items-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-medium text-primary-foreground shadow-lg">
+        <span className="flex max-w-full items-center gap-2 rounded-lg bg-foreground px-4 py-2.5 font-medium text-background shadow-lg">
           <CheckIcon className="size-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">{notice.text}</span>
         </span>

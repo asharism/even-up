@@ -72,7 +72,7 @@ export function HomeView({ groups }: { groups: GroupSummary[] }) {
           <li key={group.id}>
             <Link
               href={`/group?id=${group.id}`}
-              className="flex items-center gap-4 p-4 outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+              className="flex items-center gap-4 p-4 outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
             >
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate font-medium">{group.name}</span>
