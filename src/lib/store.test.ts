@@ -264,6 +264,44 @@ describe("sharing", () => {
   });
 });
 
+describe("standings in the list of groups", () => {
+  const standing = async () => store.loadStanding((await store.listGroups())[0]);
+  const reads = () => google.requests.filter((r) => r.url.includes("batchGet")).length;
+
+  it("names the payments that would settle the group", async () => {
+    expect(await standing()).toEqual({ kind: "no-expenses" });
+    await store.saveExpense(group, dinner({ entries: [ana, bo].map((memberId) => ({ memberId, value: "" })) }), store.newRow());
+    expect(await standing()).toMatchObject({ payments: [{ fromId: bo, toId: ana, amountCents: 5000 }] });
+    await store.savePayment(group, payment("50"), store.newRow());
+    expect(await standing()).toEqual({ kind: "even" });
+  });
+
+  it("never shows a figure when some rows were left out of it", async () => {
+    await store.saveExpense(group, dinner(), store.newRow());
+    google.tab(group, "Expenses")[1][5] = 12345;
+    google.files.get(group)!.modifiedTime = "after the hand edit";
+    expect(await standing()).toEqual({ kind: "problem" });
+  });
+
+  it("reads a group again only when it changed, to leave Google's quota for saving", async () => {
+    await standing();
+    const before = reads();
+    await standing();
+    expect(reads()).toBe(before);
+    google.files.get(group)!.modifiedTime = "someone else saved";
+    await standing();
+    expect(reads()).toBe(before + 1);
+  });
+
+  it("tries again after a failure instead of remembering it", async () => {
+    google.files.get(group)!.modifiedTime = "new";
+    google.fault = (r) => (r.url.includes("batchGet") ? "offline" : undefined);
+    await expect(standing()).rejects.toMatchObject({ kind: "unreachable" });
+    google.fault = () => undefined;
+    expect(await standing()).toEqual({ kind: "no-expenses" });
+  });
+});
+
 describe("the file", () => {
   it("is still readable when tabs are reordered, because they are found by name", async () => {
     google.files.get(group)!.tabs.reverse();

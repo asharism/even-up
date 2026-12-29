@@ -69,7 +69,7 @@ const sheet = (id: string) => `${SHEETS}/${encodeURIComponent(id)}`;
 
 // Drive
 
-export type DriveFile = { id: string; name: string; ownedByMe?: boolean };
+export type DriveFile = { id: string; name: string; ownedByMe?: boolean; modifiedTime?: string };
 
 /** With the drive.file scope, Drive lists only files this app created or the user picked for it. */
 export async function listSpreadsheets(): Promise<DriveFile[]> {
@@ -80,7 +80,7 @@ export async function listSpreadsheets(): Promise<DriveFile[]> {
       q: "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
       orderBy: "modifiedTime desc",
       pageSize: "100",
-      fields: "nextPageToken,files(id,name,ownedByMe)",
+      fields: "nextPageToken,files(id,name,ownedByMe,modifiedTime)",
       ...(pageToken && { pageToken }),
     });
     const page = await request<{ files: DriveFile[]; nextPageToken?: string }>(`${DRIVE}?${query}`);

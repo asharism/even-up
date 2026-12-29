@@ -8,6 +8,7 @@ type File = {
   name: string;
   owner: string;
   trashed: boolean;
+  modifiedTime?: string;
   tabs: Tab[];
   /** Everything sent to spreadsheets.create. */
   created: Created;
@@ -135,7 +136,7 @@ export class FakeGoogle {
       const files = [...this.files.values()].filter((f) => visible(f) && !f.trashed);
       return {
         status: 200,
-        body: { files: files.map((f) => ({ id: f.id, name: f.name, ownedByMe: f.owner === user })) },
+        body: { files: files.map((f) => ({ id: f.id, name: f.name, ownedByMe: f.owner === user, modifiedTime: f.modifiedTime })) },
       };
     }
     const file = this.files.get(decodeURIComponent(id));

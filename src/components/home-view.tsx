@@ -3,6 +3,7 @@
 import { ChevronRightIcon, PlusIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { NameDialog } from "@/components/name-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +14,11 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { createGroup, type GroupSummary } from "@/lib/store";
+import { formatCents } from "@/lib/money";
+import { createGroup, type GroupSummary, loadStanding, type Standing } from "@/lib/store";
+
+/** Each one costs a request to Google, so only the most recently changed groups get a standing. */
+const MAX_STANDINGS = 10;
 
 export function HomeView({ groups }: { groups: GroupSummary[] }) {
   const router = useRouter();
@@ -61,7 +66,7 @@ export function HomeView({ groups }: { groups: GroupSummary[] }) {
         {newGroup}
       </div>
       <ul className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card">
-        {groups.map((group) => (
+        {groups.map((group, i) => (
           <li key={group.id}>
             <Link
               href={`/group?id=${group.id}`}
@@ -72,6 +77,7 @@ export function HomeView({ groups }: { groups: GroupSummary[] }) {
                 <span className="truncate text-sm text-muted-foreground">
                   {group.shared ? "Shared with you" : "Created by you"}
                 </span>
+                {i < MAX_STANDINGS && <StandingLine group={group} />}
               </span>
               <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
             </Link>
@@ -80,4 +86,39 @@ export function HomeView({ groups }: { groups: GroupSummary[] }) {
       </ul>
     </>
   );
+}
+
+function describe(standing: Standing): string {
+  switch (standing.kind) {
+    case "problem":
+      return "Some rows need fixing";
+    case "no-people":
+      return "No people yet";
+    case "no-expenses":
+      return "No expenses yet";
+    case "even":
+      return "Everyone is even";
+    case "owing": {
+      const { payments, names } = standing;
+      const [{ fromId, toId, amountCents }] = payments;
+      const more = payments.length - 1;
+      const rest = more === 0 ? "" : `, and ${more} more ${more === 1 ? "payment" : "payments"}`;
+      return `To settle: ${names.get(fromId)} pays ${names.get(toId)} ${formatCents(amountCents)}${rest}`;
+    }
+  }
+}
+
+function StandingLine({ group }: { group: GroupSummary }) {
+  const [text, setText] = useState("Checking balances…");
+  useEffect(() => {
+    let current = true;
+    loadStanding(group).then(
+      (standing) => current && setText(describe(standing)),
+      () => current && setText("Open to see the balances"),
+    );
+    return () => {
+      current = false;
+    };
+  }, [group]);
+  return <span className="text-sm break-words tabular-nums">{text}</span>;
 }

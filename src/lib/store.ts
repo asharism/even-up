@@ -1,5 +1,5 @@
 // Everything the app does to groups. Each group is one spreadsheet; its name is the file's name.
-import { netBalances } from "./balances";
+import { netBalances, simplifiedPayments, type Transfer } from "./balances";
 import { AppError, GoogleError, InputError } from "./errors";
 import * as api from "./google/api";
 import type { Cell } from "./google/api";
@@ -30,7 +30,7 @@ import {
 
 export type { BadRow, Expense, Member, Payment } from "./sheet-format";
 export type Group = GroupData & { id: string; name: string; canEdit: boolean; canDelete: boolean };
-export type GroupSummary = { id: string; name: string; shared: boolean };
+export type GroupSummary = { id: string; name: string; shared: boolean; modifiedTime?: string };
 
 /**
  * Which row a save is for. A form makes a new ID when it opens and keeps it, so pressing Save again
@@ -54,7 +54,7 @@ function unwrap<T>(result: Validated<T>): T {
 
 export async function listGroups(): Promise<GroupSummary[]> {
   const files = await api.listSpreadsheets();
-  return files.map(({ id, name, ownedByMe }) => ({ id, name, shared: ownedByMe === false }));
+  return files.map(({ id, name, ownedByMe, modifiedTime }) => ({ id, name, modifiedTime, shared: ownedByMe === false }));
 }
 
 async function readData(groupId: string): Promise<GroupData> {
@@ -67,6 +67,34 @@ async function readData(groupId: string): Promise<GroupData> {
     }
     throw error;
   }
+}
+
+/** Where a group stands, for the list of groups. */
+export type Standing =
+  | { kind: "problem" | "no-people" | "no-expenses" | "even" }
+  | { kind: "owing"; payments: Transfer[]; names: Map<string, string> };
+
+export function standingOf(data: GroupData): Standing {
+  if (data.badRows.length > 0) return { kind: "problem" };
+  if (data.members.length === 0) return { kind: "no-people" };
+  if (data.expenses.length + data.payments.length === 0) return { kind: "no-expenses" };
+  const payments = simplifiedPayments(netBalances(ids(data), data.expenses, data.payments));
+  return payments.length === 0 ? { kind: "even" } : { kind: "owing", payments, names: names(data) };
+}
+
+// Google allows each person 60 reads a minute, shared with saving, so a group is read again only
+// after Drive says it changed or this page saved something in it.
+const standings = new Map<string, { modifiedTime?: string; standing: Promise<Standing> }>();
+
+export function loadStanding({ id, modifiedTime }: GroupSummary): Promise<Standing> {
+  const known = standings.get(id);
+  if (known && known.modifiedTime === modifiedTime) return known.standing;
+  const entry = { modifiedTime, standing: readData(id).then(standingOf) };
+  standings.set(id, entry);
+  entry.standing.catch(() => {
+    if (standings.get(id) === entry) standings.delete(id);
+  });
+  return entry.standing;
 }
 
 export async function loadGroup(groupId: string): Promise<Group> {
@@ -122,6 +150,7 @@ async function writeRow(
   build: (fresh: GroupData, current: Cell[]) => Cell[],
   deleted = false,
 ) {
+  standings.delete(groupId);
   const fresh = await readData(groupId);
   const matches = fresh.rows[tab].get(ref.id) ?? [];
   if (matches.length > 1) {
