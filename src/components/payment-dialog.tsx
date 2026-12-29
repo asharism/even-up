@@ -89,6 +89,7 @@ function PaymentForm({ payment, suggestion }: Props) {
                 onDeleted={() => {
                   notify("Payment deleted");
                   close();
+                  document.getElementById("payments")?.focus(); // the row that had focus is gone
                 }}
                 trigger={<Button variant="destructive" disabled={pending} />}
               >

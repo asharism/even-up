@@ -150,6 +150,7 @@ function ExpenseForm({ expense }: Props) {
                 onDeleted={() => {
                   notify("Expense deleted");
                   close();
+                  document.getElementById("expenses")?.focus(); // the row that had focus is gone
                 }}
                 trigger={<Button variant="destructive" disabled={pending} />}
               >

@@ -43,6 +43,7 @@ export function GroupView() {
   const names = new Map(members.map((m) => [m.id, m.name]));
   const nets = netBalances(ids, expenses, payments);
   const hasBadRows = (tab: string) => group.badRows.some((bad) => bad.tab === tab);
+  const isNew = expenses.length + payments.length + group.badRows.length === 0;
   const settled = nets.every((n) => n.cents === 0);
 
   const transferList = (transfers: Transfer[]) => (
@@ -126,6 +127,9 @@ export function GroupView() {
 
       <SheetAlerts />
 
+      {/* A new group is about its people. Staying first while they are added keeps the field in place. */}
+      {isNew && <MembersCard />}
+
       {members.length > 0 && (
         <div className="grid items-start gap-6 md:grid-cols-2">
           <Card>
@@ -187,7 +191,9 @@ export function GroupView() {
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>Expenses</h2>
+              <h2 id="expenses" tabIndex={-1} className="outline-none">
+                Expenses
+              </h2>
             </CardTitle>
             {canEdit && (
               <CardAction className="max-md:hidden">
@@ -231,7 +237,9 @@ export function GroupView() {
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>Payments</h2>
+              <h2 id="payments" tabIndex={-1} className="outline-none">
+                Payments
+              </h2>
             </CardTitle>
             {canEdit && (
               <CardAction>
@@ -271,7 +279,7 @@ export function GroupView() {
         </Card>
       )}
 
-      <MembersCard />
+      {!isNew && <MembersCard />}
       <ShareCard />
 
       {canEdit && members.length > 0 && (
