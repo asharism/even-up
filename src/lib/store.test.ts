@@ -4,6 +4,7 @@ import { netBalances } from "./balances";
 import { auth, signIn } from "./google/auth";
 import * as store from "./store";
 import type { ExpenseForm } from "./validation";
+import { describeStanding } from "./you";
 
 let google: FakeGoogle;
 let group: string;
@@ -265,22 +266,26 @@ describe("sharing", () => {
 });
 
 describe("standings in the list of groups", () => {
-  const standing = async () => store.loadStanding((await store.listGroups())[0]);
+  const standing = async (you: string | null = null) => {
+    const { group, nets } = await store.loadStanding((await store.listGroups())[0]);
+    return describeStanding(group, nets, you);
+  };
   const reads = () => google.requests.filter((r) => r.url.includes("batchGet")).length;
 
   it("names the payments that would settle the group", async () => {
-    expect(await standing()).toEqual({ kind: "no-expenses" });
+    expect(await standing()).toBe("No expenses yet");
     await store.saveExpense(group, dinner({ entries: [ana, bo].map((memberId) => ({ memberId, value: "" })) }), store.newRow());
-    expect(await standing()).toMatchObject({ payments: [{ fromId: bo, toId: ana, amountCents: 5000 }] });
+    expect(await standing()).toBe("To settle: Bo pays Ana $50.00");
+    expect(await standing(bo)).toBe("You owe $50.00"); // the same read serves whoever is asking
     await store.savePayment(group, payment("50"), store.newRow());
-    expect(await standing()).toEqual({ kind: "even" });
+    expect(await standing()).toBe("Everyone is even");
   });
 
   it("never shows a figure when some rows were left out of it", async () => {
     await store.saveExpense(group, dinner(), store.newRow());
     google.tab(group, "Expenses")[1][5] = 12345;
     google.files.get(group)!.modifiedTime = "after the hand edit";
-    expect(await standing()).toEqual({ kind: "problem" });
+    expect(await standing()).toBe("Some rows need fixing");
   });
 
   it("reads a group again only when it changed, to leave Google's quota for saving", async () => {
@@ -298,7 +303,7 @@ describe("standings in the list of groups", () => {
     google.fault = (r) => (r.url.includes("batchGet") ? "offline" : undefined);
     await expect(standing()).rejects.toMatchObject({ kind: "unreachable" });
     google.fault = () => undefined;
-    expect(await standing()).toEqual({ kind: "no-expenses" });
+    expect(await standing()).toBe("No expenses yet");
   });
 });
 

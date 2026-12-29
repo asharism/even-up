@@ -1,5 +1,5 @@
 // Everything the app does to groups. Each group is one spreadsheet; its name is the file's name.
-import { netBalances, simplifiedPayments, type Transfer } from "./balances";
+import { netBalances, type Net } from "./balances";
 import { AppError, GoogleError, InputError } from "./errors";
 import * as api from "./google/api";
 import type { Cell } from "./google/api";
@@ -29,7 +29,7 @@ import {
 } from "./validation";
 
 export type { BadRow, Expense, Member, Payment } from "./sheet-format";
-export type Group = GroupData & { id: string; name: string; canEdit: boolean; canDelete: boolean };
+export type Group = GroupData & { id: string; name: string; canEdit: boolean; canDelete: boolean; canShare: boolean };
 export type GroupSummary = { id: string; name: string; shared: boolean; modifiedTime?: string };
 
 /**
@@ -69,18 +69,8 @@ async function readData(groupId: string): Promise<GroupData> {
   }
 }
 
-/** Where a group stands, for the list of groups. */
-export type Standing =
-  | { kind: "problem" | "no-people" | "no-expenses" | "even" }
-  | { kind: "owing"; payments: Transfer[]; names: Map<string, string> };
-
-export function standingOf(data: GroupData): Standing {
-  if (data.badRows.length > 0) return { kind: "problem" };
-  if (data.members.length === 0) return { kind: "no-people" };
-  if (data.expenses.length + data.payments.length === 0) return { kind: "no-expenses" };
-  const payments = simplifiedPayments(netBalances(ids(data), data.expenses, data.payments));
-  return payments.length === 0 ? { kind: "even" } : { kind: "owing", payments, names: names(data) };
-}
+/** What the list of groups needs to say where a group stands, whoever is asking. */
+export type Standing = { group: GroupData; nets: Net[] };
 
 // Google allows each person 60 reads a minute, shared with saving, so a group is read again only
 // after Drive says it changed or this page saved something in it.
@@ -89,7 +79,7 @@ const standings = new Map<string, { modifiedTime?: string; standing: Promise<Sta
 export function loadStanding({ id, modifiedTime }: GroupSummary): Promise<Standing> {
   const known = standings.get(id);
   if (known && known.modifiedTime === modifiedTime) return known.standing;
-  const entry = { modifiedTime, standing: readData(id).then(standingOf) };
+  const entry = { modifiedTime, standing: readData(id).then((group) => ({ group, nets: netBalances(ids(group), group.expenses, group.payments) })) };
   standings.set(id, entry);
   entry.standing.catch(() => {
     if (standings.get(id) === entry) standings.delete(id);
@@ -108,6 +98,7 @@ export async function loadGroup(groupId: string): Promise<Group> {
     name: file.name,
     canEdit: file.capabilities.canEdit,
     canDelete: file.capabilities.canTrash,
+    canShare: file.capabilities.canShare,
   };
 }
 

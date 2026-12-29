@@ -14,6 +14,8 @@ type File = {
   created: Created;
   editors: Set<string>;
   viewers: Set<string>;
+  /** False when the owner turned off "Editors can change permissions and share". */
+  writersCanShare?: boolean;
   /** Users who created the file with the app or chose it in Picker, as drive.file requires. */
   opened: Set<string>;
 };
@@ -36,9 +38,13 @@ const error = (status: number, reason: string): Reply => ({
   body: { error: { code: status, errors: [{ reason }], message: reason } },
 });
 
+const permissionId = (user: string) => `account-${user.replace(/\W/g, "-")}`;
+
 export class FakeGoogle {
   files = new Map<string, File>();
   requests: FakeRequest[] = [];
+  /** Every email Google would have sent. Nothing ever leaves the fake. */
+  emails: { to: string; message: string }[] = [];
   /** Token → user. Remove one to make it expire. */
   tokens = new Map<string, string>();
   /** Return a fault to make a request fail. */
@@ -63,6 +69,7 @@ export class FakeGoogle {
     const authorization = new Headers(init.headers).get("Authorization") ?? undefined;
     const reply = this.handle(init.method ?? "GET", String(url), authorization, init.body as string | undefined);
     if (!reply) throw new TypeError("Failed to fetch");
+    if (reply.status === 204) return new Response(null, { status: 204 });
     return Response.json(reply.body, { status: reply.status });
   };
 
@@ -129,8 +136,56 @@ export class FakeGoogle {
     return { status: 200, body: { spreadsheetId: id } };
   }
 
+  private canShare = (file: File, user: string) =>
+    file.owner === user || (file.editors.has(user) && file.writersCanShare !== false);
+
+  private permissions(file: File, method: string, id: string | undefined, query: URLSearchParams, body: unknown, user: string): Reply {
+    if (!this.canShare(file, user)) return error(403, "insufficientFilePermissions");
+    const entry = (email: string, role: string) => ({
+      id: permissionId(email),
+      type: "user",
+      role,
+      emailAddress: email,
+      displayName: email.split("@")[0],
+    });
+    const all = [
+      entry(file.owner, "owner"),
+      ...[...file.editors].map((email) => entry(email, "writer")),
+      ...[...file.viewers].map((email) => entry(email, "reader")),
+    ];
+    if (method === "GET") return { status: 200, body: { permissions: all } };
+    if (method === "POST") {
+      const { type, role, emailAddress } = body as { type: string; role: string; emailAddress: string };
+      if (type !== "user" || role !== "writer") throw new Error("Even Up only adds people as editors");
+      if (query.get("sendNotificationEmail") !== "true") throw new Error("Google must send the email");
+      file.editors.add(emailAddress);
+      this.emails.push({ to: emailAddress, message: query.get("emailMessage") ?? "" });
+      return { status: 200, body: { id: permissionId(emailAddress) } };
+    }
+    const target = all.find((p) => p.id === id);
+    if (!target) return error(404, "notFound");
+    if (target.role === "owner") return error(403, "insufficientFilePermissions");
+    file.viewers.delete(target.emailAddress);
+    file.editors.delete(target.emailAddress);
+    if (method === "PATCH") {
+      file.editors.add(target.emailAddress);
+      return { status: 200, body: { id } };
+    }
+    return { status: 204, body: undefined };
+  }
+
   private drive(method: string, path: string, query: URLSearchParams, body: unknown, user: string): Reply {
     const visible = (f: File) => f.opened.has(user) && this.canRead(f, user);
+    if (path === "/drive/v3/about") {
+      if (!query.get("fields")) return error(400, "fieldsRequired");
+      return { status: 200, body: { user: { permissionId: permissionId(user) } } };
+    }
+    const [, sharedId, permission] = /^\/drive\/v3\/files\/([^/]+)\/permissions(?:\/([^/]+))?$/.exec(path) ?? [];
+    if (sharedId) {
+      const file = this.files.get(decodeURIComponent(sharedId));
+      if (!file || !visible(file)) return error(404, "notFound");
+      return this.permissions(file, method, permission, query, body, user);
+    }
     const id = /^\/drive\/v3\/files\/([^/]+)$/.exec(path)?.[1];
     if (!id) {
       const files = [...this.files.values()].filter((f) => visible(f) && !f.trashed);
@@ -154,7 +209,7 @@ export class FakeGoogle {
         id: file.id,
         name: file.name,
         trashed: file.trashed,
-        capabilities: { canEdit: this.canEdit(file, user), canTrash: file.owner === user },
+        capabilities: { canEdit: this.canEdit(file, user), canTrash: file.owner === user, canShare: this.canShare(file, user) },
       },
     };
   }

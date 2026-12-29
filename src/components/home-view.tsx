@@ -14,8 +14,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { formatCents } from "@/lib/money";
-import { createGroup, type GroupSummary, loadStanding, type Standing } from "@/lib/store";
+import { recall } from "@/lib/device";
+import { getAccountId } from "@/lib/google/api";
+import { createGroup, type GroupSummary, loadStanding } from "@/lib/store";
+import { describeStanding, whoIsYou, youKey } from "@/lib/you";
 
 /** Each one costs a request to Google, so only the most recently changed groups get a standing. */
 const MAX_STANDINGS = 10;
@@ -88,32 +90,16 @@ export function HomeView({ groups }: { groups: GroupSummary[] }) {
   );
 }
 
-function describe(standing: Standing): string {
-  switch (standing.kind) {
-    case "problem":
-      return "Some rows need fixing";
-    case "no-people":
-      return "No people yet";
-    case "no-expenses":
-      return "No expenses yet";
-    case "even":
-      return "Everyone is even";
-    case "owing": {
-      const { payments, names } = standing;
-      const [{ fromId, toId, amountCents }] = payments;
-      const more = payments.length - 1;
-      const rest = more === 0 ? "" : `, and ${more} more ${more === 1 ? "payment" : "payments"}`;
-      return `To settle: ${names.get(fromId)} pays ${names.get(toId)} ${formatCents(amountCents)}${rest}`;
-    }
-  }
-}
-
 function StandingLine({ group }: { group: GroupSummary }) {
   const [text, setText] = useState("Checking balances…");
   useEffect(() => {
     let current = true;
-    loadStanding(group).then(
-      (standing) => current && setText(describe(standing)),
+    Promise.all([loadStanding(group), getAccountId().catch(() => null)]).then(
+      ([standing, account]) => {
+        const answer = account && recall(youKey(account, group.id));
+        const { you } = whoIsYou(answer, standing.group);
+        if (current) setText(describeStanding(standing.group, standing.nets, you));
+      },
       () => current && setText("Open to see the balances"),
     );
     return () => {

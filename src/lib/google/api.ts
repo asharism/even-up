@@ -12,13 +12,16 @@ type ErrorBody = {
 };
 
 function describe(status: number, body: ErrorBody): GoogleError {
-  const reasons = [...(body.error?.errors ?? []), ...(body.error?.details ?? [])].map((e) => e.reason);
+  const reasons = [...(body.error?.errors ?? []), ...(body.error?.details ?? [])].map((e) => e.reason ?? "");
   const has = (...names: string[]) => names.some((name) => reasons.includes(name));
   if (status === 401) {
     return new GoogleError("signed-out", "Your Google sign-in has expired. Sign in again to carry on.");
   }
   if (status === 429 || has("rateLimitExceeded", "userRateLimitExceeded")) {
     return new GoogleError("busy", "Google is limiting requests right now. Wait a minute, then try again.");
+  }
+  if (has("sharingRateLimitExceeded")) {
+    return new GoogleError("busy", "Google is limiting sharing right now. Try again later.", reasons);
   }
   if (has("accessNotConfigured", "SERVICE_DISABLED")) {
     return new GoogleError(
@@ -33,10 +36,11 @@ function describe(status: number, body: ErrorBody): GoogleError {
     return new GoogleError(
       "forbidden",
       "Your Google account isn't allowed to do that. To make changes, ask the group's creator to share the Sheet with you as an Editor.",
+      reasons,
     );
   }
   if (status >= 500) return new GoogleError("unreachable", "Google had a problem. Try again in a moment.");
-  return new GoogleError("rejected", `Google refused the request (error ${status}).`);
+  return new GoogleError("rejected", `Google refused the request (error ${status}).`, reasons);
 }
 
 async function request<T>(url: string, method = "GET", body?: unknown): Promise<T> {
@@ -53,7 +57,8 @@ async function request<T>(url: string, method = "GET", body?: unknown): Promise<
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    result = await response.json().catch((error) => {
+    // Removing a permission answers with nothing at all.
+    result = response.ok && method === "DELETE" ? undefined : await response.json().catch((error) => {
       if (response.ok) throw error; // the answer was cut off
       return {};
     });
@@ -94,16 +99,77 @@ export type FileInfo = {
   id: string;
   name: string;
   trashed: boolean;
-  capabilities: { canEdit: boolean; canTrash: boolean };
+  capabilities: { canEdit: boolean; canTrash: boolean; canShare: boolean };
 };
 
 export const getFile = (id: string) =>
   request<FileInfo>(
-    `${DRIVE}/${encodeURIComponent(id)}?fields=id,name,trashed,capabilities(canEdit,canTrash)`,
+    `${DRIVE}/${encodeURIComponent(id)}?fields=id,name,trashed,capabilities(canEdit,canTrash,canShare)`,
   );
 
 export const updateFile = (id: string, change: { name?: string; trashed?: boolean }) =>
   request(`${DRIVE}/${encodeURIComponent(id)}?fields=id`, "PATCH", change);
+
+let account: { token: string; id: Promise<string> } | null = null;
+
+/** Google's opaque ID for whoever is signed in. Looked up again after each sign-in, which may be someone else. */
+export async function getAccountId(): Promise<string> {
+  const token = getToken();
+  if (account?.token !== token) {
+    const id = request<{ user: { permissionId: string } }>(
+      "https://www.googleapis.com/drive/v3/about?fields=user(permissionId)",
+    ).then((about) => about.user.permissionId);
+    account = { token, id };
+    id.catch(() => {
+      if (account?.id === id) account = null;
+    });
+  }
+  return account!.id;
+}
+
+// Permissions. Google wants changes to one file made one at a time.
+
+export type Permission = {
+  id: string;
+  type: "user" | "group" | "domain" | "anyone";
+  role: string;
+  emailAddress?: string;
+  displayName?: string;
+  domain?: string;
+  deleted?: boolean;
+};
+
+const permissionsUrl = (id: string) => `${DRIVE}/${encodeURIComponent(id)}/permissions`;
+
+export async function listPermissions(id: string): Promise<Permission[]> {
+  const permissions: Permission[] = [];
+  let pageToken: string | undefined;
+  do {
+    const query = new URLSearchParams({
+      pageSize: "100",
+      fields: "nextPageToken,permissions(id,type,role,emailAddress,displayName,domain,deleted)",
+      ...(pageToken && { pageToken }),
+    });
+    const page = await request<{ permissions: Permission[]; nextPageToken?: string }>(`${permissionsUrl(id)}?${query}`);
+    permissions.push(...page.permissions);
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+  return permissions;
+}
+
+/** Adds an editor. Google emails them `message` with its own link to the file. */
+export const shareWithEmail = (id: string, emailAddress: string, message: string) =>
+  request(
+    `${permissionsUrl(id)}?${new URLSearchParams({ sendNotificationEmail: "true", emailMessage: message, fields: "id" })}`,
+    "POST",
+    { type: "user", role: "writer", emailAddress },
+  );
+
+export const makeEditor = (id: string, permissionId: string) =>
+  request(`${permissionsUrl(id)}/${encodeURIComponent(permissionId)}?fields=id`, "PATCH", { role: "writer" });
+
+export const deletePermission = (id: string, permissionId: string) =>
+  request(`${permissionsUrl(id)}/${encodeURIComponent(permissionId)}`, "DELETE");
 
 // Sheets
 
