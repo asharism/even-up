@@ -1,24 +1,18 @@
 "use client";
 
 import { type ReactElement, type ReactNode, useState } from "react";
+import { DeleteDialog } from "@/components/delete-dialog";
+import { DialogForm, FormDialog, useFormDialog } from "@/components/form-dialog";
 import { AmountInput, FormError, LabelledField, MemberSelect, SubmitButton } from "@/components/form-parts";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { FieldGroup } from "@/components/ui/field";
+import { notify } from "@/components/notice";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useGroup } from "@/components/use-group";
 import { useSubmit } from "@/components/use-submit";
 import type { Transfer } from "@/lib/balances";
 import { today } from "@/lib/dates";
-import { hundredthsToText } from "@/lib/money";
-import { newRow, type Payment, type RowRef, savePayment } from "@/lib/store";
+import { formatCents, hundredthsToText } from "@/lib/money";
+import { deletePayment, newRow, type Payment, type RowRef, savePayment } from "@/lib/store";
 import { validatePayment } from "@/lib/validation";
 
 type Props = {
@@ -33,26 +27,24 @@ export function PaymentDialog({
   children,
   ...form
 }: Props & { trigger: ReactElement; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+  const { canEdit } = useGroup().group;
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={trigger}>{children}</DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{form.payment ? "Edit payment" : "Record a payment"}</DialogTitle>
-          <DialogDescription>
-            Log money that has already changed hands. Even Up doesn&apos;t move any money.
-          </DialogDescription>
-        </DialogHeader>
-        <PaymentForm {...form} onSaved={() => setOpen(false)} />
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      title={!canEdit ? "Payment" : form.payment ? "Edit payment" : "Record a payment"}
+      description="Log money that has already changed hands. Even Up doesn't move any money."
+      trigger={trigger}
+      form={<PaymentForm {...form} />}
+    >
+      {children}
+    </FormDialog>
   );
 }
 
-function PaymentForm({ payment, suggestion, onSaved }: Props & { onSaved: () => void }) {
+function PaymentForm({ payment, suggestion }: Props) {
   const { group, change } = useGroup();
+  const { close } = useFormDialog();
   const { members } = group;
+  const nameOf = (id: string) => members.find((m) => m.id === id)?.name;
   const start = payment ?? suggestion;
   const [form, setForm] = useState(() => ({
     fromId: start?.fromId ?? members[0].id,
@@ -71,43 +63,63 @@ function PaymentForm({ payment, suggestion, onSaved }: Props & { onSaved: () => 
   };
 
   return (
-    <form
-      ref={formRef}
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
+    <DialogForm
+      formRef={formRef}
+      pending={pending}
+      onSubmit={() => {
         const checked = validatePayment(form, members.map((m) => m.id));
         if (!checked.ok) return setErrors(checked.errors);
-        submit(() => change(() => savePayment(group.id, form, row)), onSaved);
+        submit(
+          () => change(() => savePayment(group.id, form, row)),
+          () => {
+            notify(payment ? "Payment saved" : "Payment recorded");
+            close();
+          },
+        );
       }}
-      className="flex flex-col gap-4"
+      messages={<FormError errors={errors} />}
+      actions={
+        group.canEdit && (
+          <>
+            {payment && (
+              <DeleteDialog
+                title="Delete this payment?"
+                description={`The ${formatCents(payment.amountCents)} payment from ${nameOf(payment.fromId)} to ${nameOf(payment.toId)} will count as unpaid again.`}
+                action={() => change(() => deletePayment(group.id, { id: row.id, version: row.version! }))}
+                onDeleted={() => {
+                  notify("Payment deleted");
+                  close();
+                }}
+                trigger={<Button variant="destructive" disabled={pending} />}
+              >
+                Delete
+              </DeleteDialog>
+            )}
+            <SubmitButton pending={pending}>{payment ? "Save changes" : "Record payment"}</SubmitButton>
+          </>
+        )
+      }
     >
-      <FieldGroup>
-        <LabelledField id="from" label="Who paid" error={errors.fromId}>
-          {(control) => (
-            <MemberSelect {...control} members={members} value={form.fromId} onChange={(fromId) => update({ fromId })} />
-          )}
-        </LabelledField>
-        <LabelledField id="to" label="Who received it" error={errors.toId}>
-          {(control) => (
-            <MemberSelect {...control} members={members} value={form.toId} onChange={(toId) => update({ toId })} />
-          )}
-        </LabelledField>
-        <LabelledField id="amount" label="Amount" error={errors.amount}>
-          {(control) => (
-            <AmountInput {...control} value={form.amount} onChange={(amount) => update({ amount })} />
-          )}
-        </LabelledField>
-        <LabelledField id="date" label="Date" error={errors.date}>
-          {(control) => (
-            <Input {...control} type="date" value={form.date} onChange={(e) => update({ date: e.target.value })} />
-          )}
-        </LabelledField>
-        <FormError errors={errors} />
-      </FieldGroup>
-      <DialogFooter>
-        <SubmitButton pending={pending}>{payment ? "Save changes" : "Record payment"}</SubmitButton>
-      </DialogFooter>
-    </form>
+      <LabelledField id="from" label="Who paid" error={errors.fromId}>
+        {(control) => (
+          <MemberSelect {...control} members={members} value={form.fromId} onChange={(fromId) => update({ fromId })} />
+        )}
+      </LabelledField>
+      <LabelledField id="to" label="Who received it" error={errors.toId}>
+        {(control) => (
+          <MemberSelect {...control} members={members} value={form.toId} onChange={(toId) => update({ toId })} />
+        )}
+      </LabelledField>
+      <LabelledField id="amount" label="Amount" error={errors.amount}>
+        {(control) => (
+          <AmountInput {...control} value={form.amount} onChange={(amount) => update({ amount })} />
+        )}
+      </LabelledField>
+      <LabelledField id="date" label="Date" error={errors.date}>
+        {(control) => (
+          <Input {...control} type="date" value={form.date} onChange={(e) => update({ date: e.target.value })} />
+        )}
+      </LabelledField>
+    </DialogForm>
   );
 }

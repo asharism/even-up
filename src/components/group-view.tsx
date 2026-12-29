@@ -1,13 +1,14 @@
 "use client";
 
-import { ArrowLeftIcon, HandCoinsIcon, PencilIcon, PlusIcon, ReceiptIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
+import { ArrowLeftIcon, ChevronRightIcon, HandCoinsIcon, PencilIcon, PlusIcon, ReceiptIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { DeleteDialog } from "@/components/delete-dialog";
 import { ExpenseDialog } from "@/components/expense-dialog";
 import { MembersCard } from "@/components/members-card";
 import { NameDialog } from "@/components/name-dialog";
+import { notify } from "@/components/notice";
 import { PaymentDialog } from "@/components/payment-dialog";
 import { ShareCard } from "@/components/share-card";
 import { SheetAlerts } from "@/components/sheet-alerts";
@@ -20,7 +21,8 @@ import { useGroup } from "@/components/use-group";
 import { directDebts, netBalances, simplifiedPayments, type Transfer } from "@/lib/balances";
 import { formatDate } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
-import { deleteExpense, deleteGroup, deletePayment, renameGroup } from "@/lib/store";
+import { deleteGroup, type Expense, renameGroup } from "@/lib/store";
+import { cn } from "@/lib/utils";
 
 const SPLIT_LABELS = {
   equal: "split equally",
@@ -29,10 +31,14 @@ const SPLIT_LABELS = {
   shares: "split by shares",
 };
 
+/** Long lists start short, so that People and Share stay within reach. */
+const FIRST_ROWS = 10;
+
 export function GroupView() {
   const router = useRouter();
   const { group, change, refresh, refreshing } = useGroup();
-  const { id: groupId, members, expenses, payments } = group;
+  const [showAll, setShowAll] = useState(false);
+  const { id: groupId, canEdit, members, expenses, payments } = group;
   const ids = members.map((m) => m.id);
   const names = new Map(members.map((m) => [m.id, m.name]));
   const nets = netBalances(ids, expenses, payments);
@@ -47,18 +53,20 @@ export function GroupView() {
             {names.get(t.fromId)} <span className="text-muted-foreground">pays</span> {names.get(t.toId)}
           </span>
           <span className="font-medium tabular-nums">{formatCents(t.amountCents)}</span>
-          <PaymentDialog
-            suggestion={t}
-            trigger={
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label={`Record payment from ${names.get(t.fromId)} to ${names.get(t.toId)}`}
-              />
-            }
-          >
-            Record
-          </PaymentDialog>
+          {canEdit && (
+            <PaymentDialog
+              suggestion={t}
+              trigger={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Record payment from ${names.get(t.fromId)} to ${names.get(t.toId)}`}
+                />
+              }
+            >
+              Record
+            </PaymentDialog>
+          )}
         </li>
       ))}
     </ul>
@@ -69,23 +77,26 @@ export function GroupView() {
       <div className="flex flex-col gap-3">
         <Link
           href="/"
-          className="flex w-fit items-center gap-1.5 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="flex w-fit items-center gap-1.5 rounded-md pointer-coarse:-my-3 pointer-coarse:min-h-11 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <ArrowLeftIcon className="size-4" aria-hidden="true" />
           All groups
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">{group.name}</h1>
-          <NameDialog
-            title="Rename group"
-            label="Group name"
-            submitLabel="Save"
-            initialName={group.name}
-            action={(name) => change(() => renameGroup(groupId, name))}
-            trigger={<Button variant="ghost" size="icon-sm" aria-label="Rename group" />}
-          >
-            <PencilIcon />
-          </NameDialog>
+          {canEdit && (
+            <NameDialog
+              title="Rename group"
+              label="Group name"
+              submitLabel="Save"
+              savedNotice="Group renamed"
+              initialName={group.name}
+              action={(name) => change(() => renameGroup(groupId, name))}
+              trigger={<Button variant="ghost" size="icon-sm" aria-label="Rename group" />}
+            >
+              <PencilIcon />
+            </NameDialog>
+          )}
           {group.canDelete && (
             <DeleteDialog
               title={`Delete ${group.name}?`}
@@ -93,6 +104,7 @@ export function GroupView() {
               action={async () => {
                 await deleteGroup(groupId);
                 router.push("/");
+                notify("Group moved to your Drive trash");
               }}
               trigger={<Button variant="ghost" size="icon-sm" aria-label="Delete group" />}
             >
@@ -106,8 +118,8 @@ export function GroupView() {
             disabled={refreshing}
             onClick={() => void refresh()}
           >
-            {refreshing ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" />}
-            Refresh
+            {refreshing ? <Spinner /> : <RefreshCwIcon />}
+            <span className="max-sm:sr-only">Refresh</span>
           </Button>
         </div>
       </div>
@@ -177,12 +189,14 @@ export function GroupView() {
             <CardTitle>
               <h2>Expenses</h2>
             </CardTitle>
-            <CardAction>
-              <ExpenseDialog trigger={<Button />}>
-                <PlusIcon data-icon="inline-start" />
-                Add expense
-              </ExpenseDialog>
-            </CardAction>
+            {canEdit && (
+              <CardAction className="max-md:hidden">
+                <ExpenseDialog trigger={<Button />}>
+                  <PlusIcon data-icon="inline-start" />
+                  Add expense
+                </ExpenseDialog>
+              </CardAction>
+            )}
           </CardHeader>
           <CardContent>
             {expenses.length === 0 && hasBadRows("Expenses") ? (
@@ -192,39 +206,22 @@ export function GroupView() {
                 Add the first thing someone paid for. It splits equally unless you change it.
               </NoRows>
             ) : (
-              <ul className="flex flex-col divide-y">
-                {expenses.map((expense) => (
-                  <li key={expense.id} className="flex items-center gap-1 py-2">
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="font-medium break-words">{expense.description}</span>
-                      <span className="break-words text-muted-foreground">
-                        {formatDate(expense.date)} · {names.get(expense.payerId)} paid ·{" "}
-                        {SPLIT_LABELS[expense.splitType]}
-                      </span>
-                      <span className="break-words text-muted-foreground tabular-nums">
-                        {expense.splits
-                          .map((s) => `${names.get(s.memberId)} ${formatCents(s.amountCents)}`)
-                          .join(", ")}
-                      </span>
-                    </div>
-                    <span className="px-2 font-medium tabular-nums">{formatCents(expense.amountCents)}</span>
-                    <ExpenseDialog
-                      expense={expense}
-                      trigger={<Button variant="ghost" size="icon-sm" aria-label={`Edit ${expense.description}`} />}
-                    >
-                      <PencilIcon />
-                    </ExpenseDialog>
-                    <DeleteDialog
-                      title={`Delete ${expense.description}?`}
-                      description="Everyone's balance will be worked out again without it."
-                      action={() => change(() => deleteExpense(groupId, expense))}
-                      trigger={<Button variant="ghost" size="icon-sm" aria-label={`Delete ${expense.description}`} />}
-                    >
-                      <Trash2Icon />
-                    </DeleteDialog>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="flex flex-col divide-y">
+                  {(showAll ? expenses : expenses.slice(0, FIRST_ROWS)).map((expense) => (
+                    <li key={expense.id}>
+                      <ExpenseDialog expense={expense} trigger={<button type="button" className={ROW} />}>
+                        <ExpenseRow expense={expense} names={names} />
+                      </ExpenseDialog>
+                    </li>
+                  ))}
+                </ul>
+                {!showAll && expenses.length > FIRST_ROWS && (
+                  <Button variant="outline" className="mt-2 w-full" onClick={() => setShowAll(true)}>
+                    Show all {expenses.length} expenses
+                  </Button>
+                )}
+              </>
             )}
           </CardContent>
         </Card>
@@ -236,12 +233,14 @@ export function GroupView() {
             <CardTitle>
               <h2>Payments</h2>
             </CardTitle>
-            <CardAction>
-              <PaymentDialog trigger={<Button variant="outline" />}>
-                <PlusIcon data-icon="inline-start" />
-                Record payment
-              </PaymentDialog>
-            </CardAction>
+            {canEdit && (
+              <CardAction>
+                <PaymentDialog trigger={<Button variant="outline" />}>
+                  <PlusIcon data-icon="inline-start" />
+                  Record payment
+                </PaymentDialog>
+              </CardAction>
+            )}
           </CardHeader>
           <CardContent>
             {payments.length === 0 && hasBadRows("Payments") ? (
@@ -252,34 +251,20 @@ export function GroupView() {
               </NoRows>
             ) : (
               <ul className="flex flex-col divide-y">
-                {payments.map((payment) => {
-                  const label = `payment from ${names.get(payment.fromId)} to ${names.get(payment.toId)}`;
-                  return (
-                    <li key={payment.id} className="flex items-center gap-1 py-2">
-                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                {payments.map((payment) => (
+                  <li key={payment.id}>
+                    <PaymentDialog payment={payment} trigger={<button type="button" className={ROW} />}>
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="font-medium break-words">
                           {names.get(payment.fromId)} paid {names.get(payment.toId)}
                         </span>
                         <span className="text-muted-foreground">{formatDate(payment.date)}</span>
-                      </div>
-                      <span className="px-2 font-medium tabular-nums">{formatCents(payment.amountCents)}</span>
-                      <PaymentDialog
-                        payment={payment}
-                        trigger={<Button variant="ghost" size="icon-sm" aria-label={`Edit ${label}`} />}
-                      >
-                        <PencilIcon />
-                      </PaymentDialog>
-                      <DeleteDialog
-                        title="Delete this payment?"
-                        description={`The ${formatCents(payment.amountCents)} ${label} will count as unpaid again.`}
-                        action={() => change(() => deletePayment(groupId, payment))}
-                        trigger={<Button variant="ghost" size="icon-sm" aria-label={`Delete ${label}`} />}
-                      >
-                        <Trash2Icon />
-                      </DeleteDialog>
-                    </li>
-                  );
-                })}
+                      </span>
+                      <span className="font-medium tabular-nums">{formatCents(payment.amountCents)}</span>
+                      <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                    </PaymentDialog>
+                  </li>
+                ))}
               </ul>
             )}
           </CardContent>
@@ -288,6 +273,42 @@ export function GroupView() {
 
       <MembersCard />
       <ShareCard />
+
+      {canEdit && members.length > 0 && (
+        <div className="sticky bottom-0 z-10 -mx-4 -mb-8 border-t bg-background px-4 py-3 md:hidden">
+          <ExpenseDialog trigger={<Button className="w-full" />}>
+            <PlusIcon data-icon="inline-start" />
+            Add expense
+          </ExpenseDialog>
+        </div>
+      )}
+    </>
+  );
+}
+
+const ROW =
+  "-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
+
+function ExpenseRow({ expense, names }: { expense: Expense; names: Map<string, string> }) {
+  const equalForAll = expense.splitType === "equal" && expense.splits.length === names.size;
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="font-medium break-words">{expense.description}</span>
+        <span className="break-words text-muted-foreground">
+          {formatDate(expense.date)} · {names.get(expense.payerId)} paid
+          <span className={expense.splitType === "equal" ? "max-md:hidden" : undefined}>
+            {" "}
+            · {SPLIT_LABELS[expense.splitType]}
+          </span>
+        </span>
+        {/* On a phone, only splits that aren't the usual one are worth the extra lines. */}
+        <span className={cn("break-words text-muted-foreground tabular-nums", equalForAll && "max-md:hidden")}>
+          {expense.splits.map((s) => `${names.get(s.memberId)} ${formatCents(s.amountCents)}`).join(", ")}
+        </span>
+      </span>
+      <span className="font-medium tabular-nums">{formatCents(expense.amountCents)}</span>
+      <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
     </>
   );
 }

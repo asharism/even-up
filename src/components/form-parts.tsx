@@ -93,9 +93,9 @@ export function FormError({ errors }: { errors: Errors }) {
 
 export function SubmitButton({ pending, children }: { pending: boolean; children: ReactNode }) {
   return (
-    <Button type="submit" disabled={pending}>
+    <Button type="submit" disabled={pending} className="ml-auto max-sm:flex-1">
       {pending && <Spinner data-icon="inline-start" />}
-      {children}
+      {pending ? "Saving…" : children}
     </Button>
   );
 }

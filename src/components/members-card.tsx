@@ -2,8 +2,10 @@
 
 import { PencilIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
+import { DeleteDialog } from "@/components/delete-dialog";
 import { FormError, LabelledField } from "@/components/form-parts";
 import { NameDialog } from "@/components/name-dialog";
+import { notify } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,12 +16,11 @@ import { membersInUse, newRow, removeMember, saveMember } from "@/lib/store";
 
 export function MembersCard() {
   const { group, change } = useGroup();
-  const { id: groupId, members } = group;
+  const { id: groupId, members, canEdit } = group;
   const inUse = membersInUse(group);
   const [name, setName] = useState("");
   const [row, setRow] = useState(newRow);
   const { errors, pending, submit, formRef } = useSubmit();
-  const removing = useSubmit();
 
   return (
     <Card>
@@ -39,64 +40,70 @@ export function MembersCard() {
             {members.map((member) => (
               <li key={member.id} className="flex items-center gap-1 py-1.5">
                 <span className="min-w-0 flex-1 truncate">{member.name}</span>
-                <NameDialog
-                  title={`Rename ${member.name}`}
-                  label="Name"
-                  submitLabel="Save"
-                  initialName={member.name}
-                  action={(name) => change(() => saveMember(groupId, name, member))}
-                  trigger={<Button variant="ghost" size="icon-sm" aria-label={`Rename ${member.name}`} />}
-                >
-                  <PencilIcon />
-                </NameDialog>
-                {!inUse.has(member.id) && (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Remove ${member.name}`}
-                    disabled={removing.pending}
-                    onClick={() => removing.submit(() => change(() => removeMember(groupId, member)))}
+                {canEdit && (
+                  <NameDialog
+                    title={`Rename ${member.name}`}
+                    label="Name"
+                    submitLabel="Save"
+                    savedNotice="Name saved"
+                    initialName={member.name}
+                    action={(name) => change(() => saveMember(groupId, name, member))}
+                    trigger={<Button variant="ghost" size="icon-sm" aria-label={`Rename ${member.name}`} />}
+                  >
+                    <PencilIcon />
+                  </NameDialog>
+                )}
+                {canEdit && !inUse.has(member.id) && (
+                  <DeleteDialog
+                    title={`Remove ${member.name}?`}
+                    description="They aren't part of any expense or payment, so no balance changes."
+                    confirmLabel="Remove"
+                    action={() => change(() => removeMember(groupId, member))}
+                    onDeleted={() => notify(`${member.name} removed`)}
+                    trigger={<Button variant="ghost" size="icon-sm" aria-label={`Remove ${member.name}`} />}
                   >
                     <XIcon />
-                  </Button>
+                  </DeleteDialog>
                 )}
               </li>
             ))}
           </ul>
         )}
-        <FormError errors={removing.errors} />
-        <form
-          ref={formRef}
-          noValidate
-          className="flex items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (pending) return;
-            submit(
-              () => change(() => saveMember(groupId, name, row)),
-              () => {
-                setName("");
-                setRow(newRow());
-              },
-            );
-          }}
-        >
-          <LabelledField id="new-member" label="Add a person" error={errors.name}>
-            {(control) => (
-              <Input
-                {...control}
-                autoComplete="off"
-                placeholder="Name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            )}
-          </LabelledField>
-          <Button type="submit" variant="outline">
-            {pending ? <Spinner data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}
-            Add
-          </Button>
-        </form>
+        {canEdit && (
+          <form
+            ref={formRef}
+            noValidate
+            className="flex items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (pending) return;
+              submit(
+                () => change(() => saveMember(groupId, name, row)),
+                () => {
+                  // Someone adding several people may already be typing the next name.
+                  setName((current) => (current === name ? "" : current));
+                  setRow(newRow());
+                },
+              );
+            }}
+          >
+            <LabelledField id="new-member" label="Add a person" error={errors.name}>
+              {(control) => (
+                <Input
+                  {...control}
+                  autoComplete="off"
+                  placeholder="Name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              )}
+            </LabelledField>
+            <Button type="submit" variant="outline">
+              {pending ? <Spinner data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}
+              Add
+            </Button>
+          </form>
+        )}
         <FormError errors={errors} />
       </CardContent>
     </Card>

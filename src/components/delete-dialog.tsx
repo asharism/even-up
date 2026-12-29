@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactElement, type ReactNode, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 import { FormError } from "@/components/form-parts";
 import {
   AlertDialog,
@@ -16,28 +16,51 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useSubmit } from "@/components/use-submit";
 
-type Props = { title: string; description: string; action: () => Promise<void> };
+type Props = {
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  action: () => Promise<void>;
+  onDeleted?: () => void;
+};
 
 export function DeleteDialog({
   trigger,
   children,
+  onDeleted,
   ...confirm
 }: Props & { trigger: ReactElement; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog open={open} onOpenChange={(next) => !deleting && setOpen(next)}>
       <AlertDialogTrigger render={trigger}>{children}</AlertDialogTrigger>
       <AlertDialogContent>
-        <Confirm {...confirm} onDeleted={() => setOpen(false)} />
+        <Confirm
+          {...confirm}
+          setDeleting={setDeleting}
+          onDeleted={() => {
+            setOpen(false);
+            onDeleted?.();
+          }}
+        />
       </AlertDialogContent>
     </AlertDialog>
   );
 }
 
-function Confirm({ title, description, action, onDeleted }: Props & { onDeleted: () => void }) {
+function Confirm({
+  title,
+  description,
+  confirmLabel = "Delete",
+  action,
+  onDeleted,
+  setDeleting,
+}: Props & { setDeleting: (deleting: boolean) => void }) {
   // Kept from when the dialog opened, so a refresh in the meantime can't hide someone else's change.
   const [remove] = useState(() => action);
   const { errors, pending, submit } = useSubmit();
+  useEffect(() => setDeleting(pending), [pending, setDeleting]);
   return (
     <>
       <AlertDialogHeader>
@@ -46,10 +69,10 @@ function Confirm({ title, description, action, onDeleted }: Props & { onDeleted:
       </AlertDialogHeader>
       <FormError errors={errors} />
       <AlertDialogFooter>
-        <AlertDialogCancel>Cancel</AlertDialogCancel>
+        <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
         <Button variant="destructive" disabled={pending} onClick={() => submit(remove, onDeleted)}>
           {pending && <Spinner data-icon="inline-start" />}
-          Delete
+          {confirmLabel}
         </Button>
       </AlertDialogFooter>
     </>
