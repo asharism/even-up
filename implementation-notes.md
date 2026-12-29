@@ -81,12 +81,37 @@ the user opened, then writes one row.
 - **Rows open the form**, and Delete is inside it, so two small icons per row are gone.
 - **The list of groups** reads up to 10 groups to say how to settle them, and reads one again only when
   Drive's modified time changes or this page saved to it. Google allows 60 reads a minute per person.
-- **Remembered on the device** (`device.ts`): who paid last in each group, as a member ID, and that
-  someone has signed in before. Never the token.
+- **Remembered on the device** (`device.ts`): which person is you and who paid last, per account and
+  group, and that someone has signed in before. Never the token or an email address.
 - **Notices** are a plain `role="status"`. Base UI's toast has `role="dialog"`, which would stop
   refreshing while it shows.
-- **Not done:** undo for deletes (saving refuses deleted rows on purpose), and sharing the Sheet from
-  inside the app (a new feature).
+- **Not done:** undo for deletes, because saving refuses deleted rows on purpose.
+
+## Sharing from the app
+
+- `drive.file` is enough: Google's API description (revision 20261215) lists it for
+  `permissions.create`, `list`, `update` and `delete`, and for `about.get`.
+- **Order:** read who has access, add the editor, and after any failure read again. Google can share
+  and still answer with an error, for example when only its email failed. So the list decides, not the
+  error text, and trying again can't email someone twice.
+- Gmail addresses that differ only in dots, case or a plus tag count as the same person.
+- Someone who could only look is made an editor. Google sends no email for that, and the app says so.
+- Google may accept an address that has no Google account, so the app never claims it checked that.
+- Access for a whole domain or "anyone with the link" is shown but can only be changed in Google Sheets.
+  The app never creates it. It also doesn't offer to remove your own access.
+- Sharing doesn't go through `change()`, because nothing in the Sheet's tabs changes.
+
+## Who "you" are
+
+- The key is Google's `permissionId` from `about.get` plus the group's ID. It is looked up again after
+  each sign-in. If that fails, the app uses real names and doesn't ask.
+- An answer that names someone no longer in the group is ignored, so the app asks again. If a Members row
+  can't be read, it waits instead.
+- In a new group the question sits below People, so it doesn't push the name field away.
+- "You" is only wording (`you.ts`). Members and everything written to the Sheet keep real names.
+- "You owe" is your whole balance, not the first suggested payment.
+- A blank payment starts with the settle-up payment that involves you, so if you are owed money someone
+  else is the payer. Otherwise it starts from you.
 
 ## To check once the real Google client exists
 
@@ -111,3 +136,7 @@ dummy credentials, which shows only that the CSP lets them load.
 12. Picker on a phone. Google documents a minimum width of 566 pixels, but its window measured 392 on a
     390 pixel screen in Chrome. What is inside it couldn't be seen with dummy credentials.
 13. On an iPhone: the keyboard opens by itself for Amount, and Save stays above it.
+14. Share a group: the email arrives and contains the Even Up link. See what happens with an address
+    that has no Google account, with a work account that blocks sharing, and with someone already added.
+15. As an invited Editor who opened the file through Picker: sharing with a third person works.
+16. Remove someone's access: they can no longer open the group.

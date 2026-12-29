@@ -61,14 +61,25 @@ that allows only this site and the Google addresses it needs.
 
 ## Share a group
 
-1. Open the group and press **Open in Google Sheets**. Use Google's **Share** button to add each
-   person's Google account as an **Editor**.
-2. Send them the invite link shown in the group.
-3. The first time, they sign in, press **Choose the file** and select the group's Sheet. Google
-   requires this once per person before the app may open a file someone else made. After that the
-   group is in their list.
+1. In the group, enter the person's Google email under **Share this group** and press **Share and
+   email them**. They become an Editor of the Sheet, and Google emails them the invite link.
+2. You can also send the invite link yourself. The link alone gives nobody access.
+3. The first time, they sign in with that email, press **Choose the file** and select the group's
+   Sheet. Google requires this once per person before the app may open a file someone else made. After
+   that the group is in their list.
 
-The link alone gives nobody access. To remove someone, stop sharing the Sheet with them.
+**While the Google app is in Testing**, only people listed as test users (setup step 6) can sign in.
+Google still emails anyone else you invite, but they can't get into Even Up until you add them there.
+
+**Who has access** lists everyone who can open the Sheet and can remove anyone but the owner. Editors
+can invite people too, unless the owner turned that off in Google Sheets.
+
+## Which one is you
+
+Even Up asks once per group which person you are. It then says what you owe, and starts new expenses
+with you as the payer. The answer is kept in this browser, separately for each Google account, and
+can be changed under **People**. The Sheet always holds real names. It is a convenience, not proof of
+who added something.
 
 ## Your data
 
