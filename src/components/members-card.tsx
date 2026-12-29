@@ -2,6 +2,7 @@
 
 import { PencilIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
+import { ChangeYou } from "@/components/ask-you";
 import { DeleteDialog } from "@/components/delete-dialog";
 import { FormError, LabelledField } from "@/components/form-parts";
 import { NameDialog } from "@/components/name-dialog";
@@ -12,11 +13,26 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useGroup } from "@/components/use-group";
 import { useSubmit } from "@/components/use-submit";
+import { useYou } from "@/components/use-you";
 import { membersInUse, newRow, removeMember, saveMember } from "@/lib/store";
+import type { People } from "@/lib/you";
+
+/** A person in a list, marked if it is the one using the app. */
+export function MemberName({ id, people }: { id: string; people: People }) {
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      <span className="truncate">{people.names.get(id)}</span>
+      {id === people.you && (
+        <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium">You</span>
+      )}
+    </span>
+  );
+}
 
 export function MembersCard() {
-  const { group, change } = useGroup();
+  const { group, account, change } = useGroup();
   const { id: groupId, members, canEdit } = group;
+  const { ask, people } = useYou();
   const inUse = membersInUse(group);
   const [name, setName] = useState("");
   const [row, setRow] = useState(newRow);
@@ -39,7 +55,7 @@ export function MembersCard() {
           <ul className="flex flex-col divide-y">
             {members.map((member) => (
               <li key={member.id} className="flex items-center gap-1 py-1.5">
-                <span className="min-w-0 flex-1 truncate">{member.name}</span>
+                <MemberName id={member.id} people={people} />
                 {canEdit && (
                   <NameDialog
                     title={`Rename ${member.name}`}
@@ -69,6 +85,7 @@ export function MembersCard() {
             ))}
           </ul>
         )}
+        {account && members.length > 0 && !ask && <ChangeYou />}
         {canEdit && (
           <form
             ref={formRef}

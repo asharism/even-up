@@ -6,6 +6,8 @@ import type { Group } from "@/lib/store";
 
 type GroupContextValue = {
   group: Group;
+  /** Google's ID for the signed-in account; null if it couldn't be looked up. */
+  account: string | null;
   /** Saves something, then reloads the group. Rejects only if the save failed. */
   change: (save: () => Promise<void>) => Promise<void>;
   refresh: () => Promise<unknown>;

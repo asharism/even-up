@@ -55,10 +55,11 @@ export function AmountInput({
 
 export function MemberSelect({
   members,
+  you,
   value,
   onChange,
   ...control
-}: ControlProps & { members: Member[]; value: string; onChange: (id: string) => void }) {
+}: ControlProps & { members: Member[]; you: string | null; value: string; onChange: (id: string) => void }) {
   return (
     <NativeSelect
       {...control}
@@ -68,7 +69,7 @@ export function MemberSelect({
     >
       {members.map((m) => (
         <NativeSelectOption key={m.id} value={m.id}>
-          {m.name}
+          {m.id === you ? `${m.name} (you)` : m.name}
         </NativeSelectOption>
       ))}
     </NativeSelect>

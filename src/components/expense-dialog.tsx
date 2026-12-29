@@ -13,12 +13,14 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useGroup } from "@/components/use-group";
 import { useSubmit } from "@/components/use-submit";
+import { useYou } from "@/components/use-you";
 import { today } from "@/lib/dates";
 import { recall, remember } from "@/lib/device";
 import { formatCents, hundredthsToText } from "@/lib/money";
 import { type Person, remaining, shareRest, startSplit } from "@/lib/split-entry";
 import { deleteExpense, type Expense, type Member, newRow, type RowRef, saveExpense } from "@/lib/store";
 import { type SplitType, validateExpense } from "@/lib/validation";
+import { defaultPayer, payerKey } from "@/lib/you";
 
 type Props = {
   /** The expense being edited. */
@@ -61,21 +63,16 @@ function initialPeople(members: Member[], expense?: Expense): Person[] {
   });
 }
 
-/** Whoever paid last on this device is usually its owner, so start with them. */
-function usualPayer(groupId: string, members: Member[]): string {
-  const last = recall(`payer:${groupId}`);
-  return members.some((m) => m.id === last) ? last! : members[0].id;
-}
-
 function ExpenseForm({ expense }: Props) {
-  const { group, change } = useGroup();
+  const { group, account, change } = useGroup();
+  const { you } = useYou();
   const { close, markEdited } = useFormDialog();
   const { members } = group;
   const [fields, setFields] = useState(() => ({
     description: expense?.description ?? "",
     amount: expense ? hundredthsToText(expense.amountCents) : "",
     date: expense?.date ?? today(),
-    payerId: expense?.payerId ?? usualPayer(group.id, members),
+    payerId: expense?.payerId ?? defaultPayer(members, you, recall(payerKey(account, group.id))),
   }));
   const [splitType, setSplitType] = useState<SplitType>(expense?.splitType ?? "equal");
   const [people, setPeople] = useState(() => initialPeople(members, expense));
@@ -116,7 +113,7 @@ function ExpenseForm({ expense }: Props) {
         submit(
           () => change(() => saveExpense(group.id, form, row)),
           () => {
-            if (!expense) remember(`payer:${group.id}`, fields.payerId);
+            if (!expense) remember(payerKey(account, group.id), fields.payerId);
             notify(expense ? "Expense saved" : "Expense added");
             close();
           },
@@ -188,7 +185,7 @@ function ExpenseForm({ expense }: Props) {
       <div className="grid grid-cols-2 items-start gap-4">
         <LabelledField id="payer" label="Paid by" error={errors.payerId}>
           {(control) => (
-            <MemberSelect {...control} members={members} value={fields.payerId} onChange={(payerId) => update({ payerId })} />
+            <MemberSelect {...control} members={members} you={you} value={fields.payerId} onChange={(payerId) => update({ payerId })} />
           )}
         </LabelledField>
         <LabelledField id="date" label="Date" error={errors.date}>
@@ -248,7 +245,7 @@ function ExpenseForm({ expense }: Props) {
                     }
                   />
                   <FieldLabel htmlFor={`include-${memberId}`} className="min-w-0 flex-1 self-stretch">
-                    <span className="self-center truncate">{name}</span>
+                    <span className="self-center truncate">{memberId === you ? `${name} (you)` : name}</span>
                   </FieldLabel>
                   {person.included && splitType !== "exact" && share !== undefined && (
                     <span className="text-muted-foreground tabular-nums">{formatCents(share)}</span>

@@ -9,11 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useGroup } from "@/components/use-group";
 import { useSubmit } from "@/components/use-submit";
-import type { Transfer } from "@/lib/balances";
+import { useYou } from "@/components/use-you";
+import { netBalances, type Transfer } from "@/lib/balances";
 import { today } from "@/lib/dates";
 import { formatCents, hundredthsToText } from "@/lib/money";
 import { deletePayment, newRow, type Payment, type RowRef, savePayment } from "@/lib/store";
 import { validatePayment } from "@/lib/validation";
+import { defaultPayment, object } from "@/lib/you";
 
 type Props = {
   /** The payment being edited. */
@@ -44,11 +46,14 @@ function PaymentForm({ payment, suggestion }: Props) {
   const { group, change } = useGroup();
   const { close } = useFormDialog();
   const { members } = group;
-  const nameOf = (id: string) => members.find((m) => m.id === id)?.name;
+  const { you, people } = useYou();
   const start = payment ?? suggestion;
+  const [who] = useState(
+    () => start ?? defaultPayment(netBalances(members.map((m) => m.id), group.expenses, group.payments), you),
+  );
   const [form, setForm] = useState(() => ({
-    fromId: start?.fromId ?? members[0].id,
-    toId: start?.toId ?? members[1].id,
+    fromId: who.fromId,
+    toId: who.toId,
     amount: start ? hundredthsToText(start.amountCents) : "",
     date: payment?.date ?? today(),
   }));
@@ -84,7 +89,7 @@ function PaymentForm({ payment, suggestion }: Props) {
             {payment && (
               <DeleteDialog
                 title="Delete this payment?"
-                description={`The ${formatCents(payment.amountCents)} payment from ${nameOf(payment.fromId)} to ${nameOf(payment.toId)} will count as unpaid again.`}
+                description={`The ${formatCents(payment.amountCents)} payment from ${object(people, payment.fromId)} to ${object(people, payment.toId)} will count as unpaid again.`}
                 action={() => change(() => deletePayment(group.id, { id: row.id, version: row.version! }))}
                 onDeleted={() => {
                   notify("Payment deleted");
@@ -103,12 +108,12 @@ function PaymentForm({ payment, suggestion }: Props) {
     >
       <LabelledField id="from" label="Who paid" error={errors.fromId}>
         {(control) => (
-          <MemberSelect {...control} members={members} value={form.fromId} onChange={(fromId) => update({ fromId })} />
+          <MemberSelect {...control} members={members} you={you} value={form.fromId} onChange={(fromId) => update({ fromId })} />
         )}
       </LabelledField>
       <LabelledField id="to" label="Who received it" error={errors.toId}>
         {(control) => (
-          <MemberSelect {...control} members={members} value={form.toId} onChange={(toId) => update({ toId })} />
+          <MemberSelect {...control} members={members} you={you} value={form.toId} onChange={(toId) => update({ toId })} />
         )}
       </LabelledField>
       <LabelledField id="amount" label="Amount" error={errors.amount}>

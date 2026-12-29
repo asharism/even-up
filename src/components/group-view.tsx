@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { DeleteDialog } from "@/components/delete-dialog";
 import { ExpenseDialog } from "@/components/expense-dialog";
-import { MembersCard } from "@/components/members-card";
+import { AskYou } from "@/components/ask-you";
+import { MemberName, MembersCard } from "@/components/members-card";
 import { NameDialog } from "@/components/name-dialog";
 import { notify } from "@/components/notice";
 import { PaymentDialog } from "@/components/payment-dialog";
@@ -18,11 +19,13 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useGroup } from "@/components/use-group";
+import { useYou } from "@/components/use-you";
 import { directDebts, netBalances, simplifiedPayments, type Transfer } from "@/lib/balances";
 import { formatDate } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { deleteGroup, type Expense, renameGroup } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { object, pays, type People, subject, yourBalance } from "@/lib/you";
 
 const SPLIT_LABELS = {
   equal: "split equally",
@@ -40,10 +43,11 @@ export function GroupView() {
   const [showAll, setShowAll] = useState(false);
   const { id: groupId, canEdit, members, expenses, payments } = group;
   const ids = members.map((m) => m.id);
-  const names = new Map(members.map((m) => [m.id, m.name]));
+  const { you, ask, people } = useYou();
   const nets = netBalances(ids, expenses, payments);
   const hasBadRows = (tab: string) => group.badRows.some((bad) => bad.tab === tab);
   const isNew = expenses.length + payments.length + group.badRows.length === 0;
+  const yours = nets.find((n) => n.memberId === you);
   const settled = nets.every((n) => n.cents === 0);
 
   const transferList = (transfers: Transfer[]) => (
@@ -51,7 +55,8 @@ export function GroupView() {
       {transfers.map((t) => (
         <li key={`${t.fromId}-${t.toId}`} className="flex items-center gap-3 py-2">
           <span className="min-w-0 flex-1 break-words">
-            {names.get(t.fromId)} <span className="text-muted-foreground">pays</span> {names.get(t.toId)}
+            {subject(people, t.fromId)} <span className="text-muted-foreground">{pays(people, t.fromId)}</span>{" "}
+            {object(people, t.toId)}
           </span>
           <span className="font-medium tabular-nums">{formatCents(t.amountCents)}</span>
           {canEdit && (
@@ -61,7 +66,7 @@ export function GroupView() {
                 <Button
                   variant="outline"
                   size="sm"
-                  aria-label={`Record payment from ${names.get(t.fromId)} to ${names.get(t.toId)}`}
+                  aria-label={`Record payment from ${object(people, t.fromId)} to ${object(people, t.toId)}`}
                 />
               }
             >
@@ -84,7 +89,7 @@ export function GroupView() {
           All groups
         </Link>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">{group.name}</h1>
+          <h1 id="group-name" tabIndex={-1} className="min-w-0 outline-none text-2xl font-semibold tracking-tight break-words">{group.name}</h1>
           {canEdit && (
             <NameDialog
               title="Rename group"
@@ -123,12 +128,14 @@ export function GroupView() {
             <span className="max-sm:sr-only">Refresh</span>
           </Button>
         </div>
+        {yours && !isNew && <p className="text-lg font-medium tabular-nums">{yourBalance(yours.cents)}</p>}
       </div>
 
       <SheetAlerts />
 
       {/* A new group is about its people. Staying first while they are added keeps the field in place. */}
       {isNew && <MembersCard />}
+      {ask && <AskYou />}
 
       {members.length > 0 && (
         <div className="grid items-start gap-6 md:grid-cols-2">
@@ -143,7 +150,7 @@ export function GroupView() {
               <ul className="flex flex-col divide-y">
                 {nets.map(({ memberId, cents }) => (
                   <li key={memberId} className="flex items-center gap-3 py-2">
-                    <span className="min-w-0 flex-1 truncate">{names.get(memberId)}</span>
+                    <MemberName id={memberId} people={people} />
                     {cents === 0 ? (
                       <span className="text-muted-foreground">even</span>
                     ) : (
@@ -217,7 +224,7 @@ export function GroupView() {
                   {(showAll ? expenses : expenses.slice(0, FIRST_ROWS)).map((expense) => (
                     <li key={expense.id}>
                       <ExpenseDialog expense={expense} trigger={<button type="button" className={ROW} />}>
-                        <ExpenseRow expense={expense} names={names} />
+                        <ExpenseRow expense={expense} people={people} />
                       </ExpenseDialog>
                     </li>
                   ))}
@@ -264,7 +271,7 @@ export function GroupView() {
                     <PaymentDialog payment={payment} trigger={<button type="button" className={ROW} />}>
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="font-medium break-words">
-                          {names.get(payment.fromId)} paid {names.get(payment.toId)}
+                          {subject(people, payment.fromId)} paid {object(people, payment.toId)}
                         </span>
                         <span className="text-muted-foreground">{formatDate(payment.date)}</span>
                       </span>
@@ -297,14 +304,14 @@ export function GroupView() {
 const ROW =
   "-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
 
-function ExpenseRow({ expense, names }: { expense: Expense; names: Map<string, string> }) {
-  const equalForAll = expense.splitType === "equal" && expense.splits.length === names.size;
+function ExpenseRow({ expense, people }: { expense: Expense; people: People }) {
+  const equalForAll = expense.splitType === "equal" && expense.splits.length === people.names.size;
   return (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="font-medium break-words">{expense.description}</span>
         <span className="break-words text-muted-foreground">
-          {formatDate(expense.date)} · {names.get(expense.payerId)} paid
+          {formatDate(expense.date)} · {subject(people, expense.payerId)} paid
           <span className={expense.splitType === "equal" ? "max-md:hidden" : undefined}>
             {" "}
             · {SPLIT_LABELS[expense.splitType]}
@@ -312,7 +319,7 @@ function ExpenseRow({ expense, names }: { expense: Expense; names: Map<string, s
         </span>
         {/* On a phone, only splits that aren't the usual one are worth the extra lines. */}
         <span className={cn("break-words text-muted-foreground tabular-nums", equalForAll && "max-md:hidden")}>
-          {expense.splits.map((s) => `${names.get(s.memberId)} ${formatCents(s.amountCents)}`).join(", ")}
+          {expense.splits.map((s) => `${subject(people, s.memberId)} ${formatCents(s.amountCents)}`).join(", ")}
         </span>
       </span>
       <span className="font-medium tabular-nums">{formatCents(expense.amountCents)}</span>

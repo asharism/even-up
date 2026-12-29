@@ -11,6 +11,7 @@ import { RequireSignIn } from "@/components/sign-in";
 import { GroupContext } from "@/components/use-group";
 import { useRemote } from "@/components/use-remote";
 import { GoogleError } from "@/lib/errors";
+import { getAccountId } from "@/lib/google/api";
 import { loadGroup, writeBalancesTab } from "@/lib/store";
 
 /** A group lives at /group?id=<spreadsheet ID>, which is also its invite link. */
@@ -33,7 +34,13 @@ function GroupFromUrl() {
 }
 
 function GroupLoader({ id }: { id: string }) {
-  const { data: group, error, loading, reload } = useRemote(useCallback(() => loadGroup(id), [id]));
+  const { data, error, loading, reload } = useRemote(
+    useCallback(
+      () => Promise.all([loadGroup(id), getAccountId().catch(() => null)]).then(([group, account]) => ({ group, account })),
+      [id],
+    ),
+  );
+  const group = data?.group;
   const [balancesTabFailed, setBalancesTabFailed] = useState(false);
 
   useEffect(() => {
@@ -44,7 +51,7 @@ function GroupLoader({ id }: { id: string }) {
   if (error instanceof GoogleError && error.kind === "no-access") {
     return <OpenShared groupId={id} onOpened={reload} />;
   }
-  if (!group) {
+  if (!data || !group) {
     return (
       <>
         <LoadProblem error={error} title="This group couldn't be loaded" onRetry={() => void reload()} />
@@ -57,14 +64,14 @@ function GroupLoader({ id }: { id: string }) {
     await save();
     const fresh = await reload();
     if (!fresh) return; // saved, and `error` says why it couldn't be shown
-    writeBalancesTab(fresh).then(
+    writeBalancesTab(fresh.group).then(
       () => setBalancesTabFailed(false),
       () => setBalancesTabFailed(true),
     );
   }
 
   return (
-    <GroupContext value={{ group, change, refresh: reload, refreshing: loading, refreshError: error, balancesTabFailed }}>
+    <GroupContext value={{ group, account: data.account, change, refresh: reload, refreshing: loading, refreshError: error, balancesTabFailed }}>
       <GroupView />
     </GroupContext>
   );
