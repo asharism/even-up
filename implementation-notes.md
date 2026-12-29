@@ -70,6 +70,24 @@ the user opened, then writes one row.
 - **Limits:** $99,999,999.99 per amount and 1,000 shares per person keep arithmetic in exact integers.
 - **Refreshing waits** while a form is open, so it can't take the form away.
 
+## Using it on a phone
+
+- **Dialogs** hang from the top of the *visual* viewport, because an iPhone's keyboard covers the page
+  without resizing it. The footer, with Save, the amount left to assign and any error, never scrolls.
+- **Touch sizes** use `pointer-coarse:`, not a width: a sideways iPhone is wider than `md`. Fields keep
+  16px text there, or Safari zooms in on them.
+- **Split editor:** amounts nobody typed share what is left (`split-entry.ts`). It only fills in the
+  form; `validation.ts` still decides what can be saved. Editing a saved split counts as all typed.
+- **Rows open the form**, and Delete is inside it, so two small icons per row are gone.
+- **The list of groups** reads up to 10 groups to say how to settle them, and reads one again only when
+  Drive's modified time changes or this page saved to it. Google allows 60 reads a minute per person.
+- **Remembered on the device** (`device.ts`): who paid last in each group, as a member ID, and that
+  someone has signed in before. Never the token.
+- **Notices** are a plain `role="status"`. Base UI's toast has `role="dialog"`, which would stop
+  refreshing while it shows.
+- **Not done:** undo for deletes (saving refuses deleted rows on purpose), and sharing the Sheet from
+  inside the app (a new feature).
+
 ## To check once the real Google client exists
 
 Everything above was tested against the fake. Google's real sign-in and Picker scripts were loaded with
@@ -90,4 +108,6 @@ dummy credentials, which shows only that the CSP lets them load.
 10. Rename and delete a group. A member who isn't the owner doesn't see Delete.
 11. On Netlify: `/group?id=…` opens directly, the security headers are present, and the build made no
     functions. `NETLIFY_NEXT_PLUGIN_SKIP` is mentioned in only one Netlify article.
-12. Picker on a phone. Google's minimum width for it is 566 pixels.
+12. Picker on a phone. Google documents a minimum width of 566 pixels, but its window measured 392 on a
+    390 pixel screen in Chrome. What is inside it couldn't be seen with dummy credentials.
+13. On an iPhone: the keyboard opens by itself for Amount, and Save stays above it.
