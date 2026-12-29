@@ -26,7 +26,7 @@ function GroupFromUrl() {
   const id = useSearchParams().get("id");
   if (!id) return <NotFound />;
   return (
-    <RequireSignIn>
+    <RequireSignIn forGroup>
       <GroupLoader key={id} id={id} />
     </RequireSignIn>
   );

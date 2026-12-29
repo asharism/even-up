@@ -10,6 +10,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { Spinner } from "@/components/ui/spinner";
 import { FormError } from "@/components/form-parts";
 import { useSubmit } from "@/components/use-submit";
 import { AppError } from "@/lib/errors";
@@ -29,9 +30,8 @@ export function OpenShared({ groupId, onOpened }: { groupId: string; onOpened: (
           <h1>Open a shared group</h1>
         </EmptyTitle>
         <EmptyDescription>
-          The first time, Google asks you to choose the group&apos;s file so that Even Up may open it. If
-          the list is empty, the file isn&apos;t shared with this Google account, or it was deleted. Ask
-          whoever sent the link, or use another account.
+          You only do this once. Google opens a window with the group&apos;s file in it: tap the file, then
+          Select. If Select is out of sight on a phone, turn it sideways or scroll across.
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
@@ -39,11 +39,14 @@ export function OpenShared({ groupId, onOpened }: { groupId: string; onOpened: (
           disabled={pending}
           onClick={() =>
             submit(async () => {
-              if (!(await pickFile(groupId))) throw new AppError("The group's file wasn't chosen.");
+              if (!(await pickFile(groupId))) throw new AppError(
+                  "The file wasn't chosen. If the list was empty, the group isn't shared with this Google account: ask whoever sent the link to share it with you, or use another account.",
+                );
               await onOpened();
             })
           }
         >
+          {pending && <Spinner data-icon="inline-start" />}
           Choose the file
         </Button>
         <Button variant="ghost" onClick={signOut}>

@@ -15,6 +15,7 @@ import {
 import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { auth, type AuthStatus, loadSignIn, signIn, signOut } from "@/lib/google/auth";
+import { recall, remember } from "@/lib/device";
 import { config, missingConfig } from "@/lib/google/config";
 
 export function useAuthStatus(): AuthStatus {
@@ -50,7 +51,10 @@ export function SignInButton({ children }: { children: ReactNode }) {
         disabled={library === "loading"}
         onClick={() => {
           setError("");
-          signIn().catch((problem: Error) => setError(problem.message));
+          signIn().then(
+            () => remember("returning", "yes"),
+            (problem: Error) => setError(problem.message),
+          );
         }}
       >
         {library === "loading" ? <Spinner data-icon="inline-start" /> : <LogInIcon data-icon="inline-start" />}
@@ -70,9 +74,12 @@ export function SignOutButton() {
   );
 }
 
+const noChanges = () => () => {};
+
 /** Shows its children once someone has signed in, and keeps them when the session expires. */
-export function RequireSignIn({ children }: { children: ReactNode }) {
+export function RequireSignIn({ forGroup, children }: { forGroup?: boolean; children: ReactNode }) {
   const status = useAuthStatus();
+  const returning = useSyncExternalStore(noChanges, () => recall("returning") !== null, () => false);
   if (!config.clientId) {
     return (
       <Empty className="border">
@@ -118,11 +125,16 @@ export function RequireSignIn({ children }: { children: ReactNode }) {
     <Empty className="border">
       <EmptyHeader>
         <EmptyTitle>
-          <h1>Split shared costs, stay even</h1>
+          <h1>
+            {forGroup ? "Sign in to open this group" : returning ? "Welcome back" : "Split shared costs, stay even"}
+          </h1>
         </EmptyTitle>
         <EmptyDescription>
-          Even Up keeps each group in a Google Sheet that you own and share. It can open only the files
-          it made or that you choose for it, not the rest of your Drive.
+          {returning
+            ? "For your safety, Even Up forgets your Google sign-in when the page closes or reloads. Your groups are safe in Google Drive."
+            : forGroup
+              ? "Even Up splits shared costs, and keeps this group in a Google Sheet. Use the Google account it was shared with. Even Up can't see the rest of your Drive."
+              : "Even Up keeps each group in a Google Sheet that you own and share. It can open only the files it made or that you choose for it, not the rest of your Drive."}
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
