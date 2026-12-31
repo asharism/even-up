@@ -18,15 +18,22 @@ describe("changing a group", () => {
   // Otherwise the form and its Save button would stay, and fail again on every try.
   it("loads the group again when access was lowered while a form was open, and says so", async () => {
     const reload = vi.fn(async () => group(false));
-    const onViewOnly = vi.fn();
-    await expect(changeGroup(group(true), refused, reload, onViewOnly)).rejects.toThrow("No");
+    const onLostAccess = vi.fn();
+    await expect(changeGroup(group(true), refused, reload, onLostAccess)).rejects.toThrow("No");
     expect(reload).toHaveBeenCalledOnce();
-    expect(onViewOnly).toHaveBeenCalledOnce();
+    expect(onLostAccess).toHaveBeenCalledExactlyOnceWith("view");
+  });
+
+  // The page then offers to open a shared group, which says nothing about the save.
+  it("still says so when they were removed and the group can't be loaded", async () => {
+    const onLostAccess = vi.fn();
+    await expect(changeGroup(group(true), refused, async () => null, onLostAccess)).rejects.toThrow("No");
+    expect(onLostAccess).toHaveBeenCalledExactlyOnceWith("unknown");
   });
 
   it("doesn't call someone a viewer because one save was refused", async () => {
-    const onViewOnly = vi.fn();
-    await expect(changeGroup(group(true), refused, async () => group(true), onViewOnly)).rejects.toThrow("No");
-    expect(onViewOnly).not.toHaveBeenCalled();
+    const onLostAccess = vi.fn();
+    await expect(changeGroup(group(true), refused, async () => group(true), onLostAccess)).rejects.toThrow("No");
+    expect(onLostAccess).not.toHaveBeenCalled();
   });
 });

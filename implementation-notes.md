@@ -114,7 +114,7 @@ the user opened, then writes one row.
   change anyway. It isn't offered for the owner, for your own row, or while it isn't known which row is yours.
 - Opening a group never writes. `change()` refuses when the loaded group is view-only, and when Google
   refuses a save it reloads the group. If access was lowered meanwhile, the open form closes and a notice
-  says nothing was saved. That loses what was typed, but it could no longer be saved.
+  says nothing was saved. The same goes for someone removed meanwhile. That loses what was typed, but it could no longer be saved.
 - An open page learns about a new role when it is reloaded, refreshed or focused, or when a save fails.
 - Someone switched to Can view can still edit if a Google Group or "anyone with the link" lets them.
 
@@ -199,6 +199,7 @@ dummy credentials, which shows only that the CSP lets them load.
 13. On an iPhone: the keyboard opens by itself for Amount, and Save stays above it.
 14. Share a group: the email arrives and contains the Even Up link. See what happens with an address
     that has no Google account, with a work account that blocks sharing, and with someone already added.
+    Repeat with Can view: the email says they can only look.
 15. As an invited Editor who opened the file through Picker: sharing with a third person works.
 16. Remove someone's access: they can no longer open the group.
 17. Put an expense on hold in a group made before holds: column L gets its heading, About says 2, and the

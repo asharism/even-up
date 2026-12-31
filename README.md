@@ -81,8 +81,8 @@ off in Google Sheets.
 
 ## The tour
 
-A short tour is offered once per browser, and the **?** at the top opens it again at any time. Viewers get
-a version that covers only what they can do.
+A short tour is offered once per browser, and the **?** at the top opens it again at any time. Inside a
+group you can only view, it covers only what you can do there.
 
 ## Which one is you
 

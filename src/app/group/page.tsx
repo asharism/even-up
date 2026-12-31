@@ -67,9 +67,9 @@ function GroupLoader({ id }: { id: string }) {
       group,
       save,
       async () => (await reload())?.group ?? null,
-      () => {
+      (now) => {
         // The form this came from closes, so its message has to go somewhere else.
-        notify("You can only view this group now. Nothing was saved.", false);
+        notify(`${now === "view" ? "You can only view this group now." : "Google refused the change."} Nothing was saved.`, false);
         requestAnimationFrame(() => document.getElementById("group-name")?.focus());
       },
     );
