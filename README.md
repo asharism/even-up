@@ -148,11 +148,11 @@ straight from your browser to Google, and never to whoever runs the site.
   close or reload the page, and stops working after about an hour. Even Up never sees your password.
 - **View only is enforced by Google.** People with Can view are Viewers of the Sheet itself. Google refuses
   their changes, whatever they do to the app.
-- **The page is restricted.** The site is sent with a Content-Security-Policy: only the site's own scripts and Google's
-  can run, and the page can connect only to this site and the Google services it needs. Other headers stop other
+- **The page is restricted.** The site is sent with a Content-Security-Policy: only scripts from the site's own address
+  and Google's can run, and the page can connect only to this site and the Google services it needs. Other headers stop other
   sites from showing Even Up inside theirs, and turn off the camera, microphone and location.
-- **No analytics, ads or tracking** in Even Up's code. The only outside scripts it loads are Google's, for
-  signing in and choosing a file.
+- **No analytics, ads or tracking** in Even Up's own code. Besides its own scripts, that code loads only Google's,
+  for signing in and choosing a file.
 
 ### What this doesn't protect you from
 
@@ -169,6 +169,9 @@ straight from your browser to Google, and never to whoever runs the site.
 - **The website's host sees normal visits,** such as your internet address and the address of the page you opened. For
   a group, that address includes the ID of its file. The ID by itself gives nobody access, and the app never sends
   your expenses to the host.
+- **The live site's host adds a script of its own.** Netlify, which hosts even-up-split.netlify.app, puts a script for
+  its badge (`/.netlify/scripts/hud`) on every page. It isn't part of Even Up, and Netlify decides what it does. It
+  comes from the site's own address, so the Content-Security-Policy lets it run.
 - **Some things stay in this browser** (local storage): the theme you picked, that you have signed in before, that
   you've seen the tour, and for each group which person is you and who paid last. Those last two are stored with
   Google's ID for your account and the ID of the group's file. Never the token, your email address or your expenses.
@@ -186,7 +189,8 @@ straight from your browser to Google, and never to whoever runs the site.
 - Make changes in the app, not in the Sheet. The Sheet's first tab says so, and the other tabs show a warning.
 - If a row was changed by hand and no longer makes sense, the app names it and leaves it out of the balances.
   **File > Version history** in Google Sheets can restore an earlier copy.
-- To back a group up, use **File > Make a copy** or **File > Download** in Google Sheets.
+- To back a group up, use **File > Make a copy** in Google Sheets, or **File > Download > Microsoft Excel (.xlsx)**.
+  Don't use CSV: it saves only one tab.
 - Deleting a group moves its Sheet to the creator's Drive trash.
 - Signing in lasts about an hour and ends when the page is reloaded, because the app never stores Google's token.
 
