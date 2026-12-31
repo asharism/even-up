@@ -73,12 +73,12 @@ Pay each other as you normally would, then press **Record**, and the balances fo
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/expenses-dark.webp">
-    <img src="docs/images/expenses-light.webp" width="340" alt="The list of expenses, each with its date at the left, what it was for, who paid and the amount. Boat hire is marked On hold.">
+    <img src="docs/images/expenses-light.webp" width="340" alt="The list of expenses under a month heading. Each has its date at the left, what it was for, who paid and the amount. Boat hire is marked On hold.">
   </picture>
 </p>
 
-The list puts the date first, then what it was for, who paid and how much. Open an expense for everyone's
-share.
+Expenses are grouped by month, newest first. Each shows its date, what it was for, who paid and how much.
+A longer list can be searched by description or by who paid. Open an expense for everyone's share.
 
 Disagree about one? Open it and press **Put on hold**. It stays in the list for everyone, marked **On hold**,
 but counts for nothing in the balances or in Settle up, and the group says how much is on hold. **Take off
@@ -94,7 +94,7 @@ open is asked to reload.
   </picture>
 </p>
 
-Enter someone's Google email under **Share this group**, and Google emails them an invite link. You can also
+Press **Share**, enter someone's Google email, and Google emails them an invite link. You can also
 copy the link and send it yourself; the link alone gives nobody access.
 
 - **Can edit** lets them add and change expenses, payments and people.
@@ -119,20 +119,23 @@ who added something.
 ### Take a tour, if you want one
 
 A short tour points at each part of the page and says what it is for. Nothing can be pressed or changed while
-it runs. It is offered at the top of the page until you take it or say **Not now**, and **Tour** at the top
-starts it again. The list of groups has a short one, a group has the rest, and viewers see only what they can use.
+it runs. It is offered at the top of the page until you take it or say **Not now**, and **Tour** starts it again. The list of groups has a short one, a group has the rest, and viewers see only what they can use.
 
 ### At home on a phone, a computer, and in the dark
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/desktop-dark.webp">
-    <img src="docs/images/desktop-light.webp" width="800" alt="The same group on a computer, with Balances and Settle up side by side above the expenses.">
+    <img src="docs/images/desktop-light.webp" width="800" alt="The same group on a computer: your groups at the left, and Balances and Settle up side by side above the expenses.">
   </picture>
 </p>
 
-The same app fits a small phone and a wide screen. It follows your device's light or dark setting, or you can
-choose one at the top.
+The same app fits a small phone and a wide screen. On a phone, **Add expense** and the parts of the group are in a
+bar at the bottom, by your thumb. On a computer, your groups stay at the left. When you scroll down a group, a
+small header keeps its name and where you stand in view. Your browser's Back button closes what is open first,
+and asks before it drops an expense or a payment you were typing.
+
+Even Up follows your device's light or dark setting, or you can choose one under **Account**.
 
 <!-- New features: add a "###" section here, above "Security and privacy". -->
 
@@ -176,7 +179,8 @@ straight from your browser to Google, and never to whoever runs the site.
 - **Some things stay in this browser** (local storage): the theme you picked, that you have signed in before, that
   you've seen the tour, and for each group which person is you and who paid last. Those last two are stored with
   Google's ID for your account and the ID of the group's file. Never the token, your email address or your expenses.
-  Clearing the site's data removes them.
+  Each tab also remembers how far down each page you were, until you close it.
+  Clearing the site's data removes all of this.
 - **Signing out doesn't withdraw the permission.** Even Up forgets the token, but to take the permission back
   remove Even Up from your Google Account's third-party connections.
 - **Deleted expenses stay in the Sheet,** marked as deleted, and Google keeps older versions of the file.

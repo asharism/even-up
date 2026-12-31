@@ -73,16 +73,17 @@ export function heldNote(expenses: MaybeHeld[]): string | null {
 }
 
 /** One line for the list of groups. */
-export function describeStanding(group: GroupData, nets: Net[], you: string | null): string {
+export function describeStanding(group: GroupData, nets: Net[], you: string | null, short = false): string {
   if (group.badRows.length > 0) return "Some rows need fixing";
   if (group.members.length === 0) return "No people yet";
   if (group.expenses.length + group.payments.length === 0) return "No expenses yet";
   const { count, total } = heldTotal(group.expenses);
-  const suffix = count === 0 ? "" : `, not counting ${total} on hold`;
+  const suffix = count === 0 ? "" : short ? `, ${total} on hold` : `, not counting ${total} on hold`;
   const payments = simplifiedPayments(nets);
   if (payments.length === 0) return `Everyone is even${suffix}`;
   const yours = nets.find((n) => n.memberId === you);
   if (yours) return `${yourBalance(yours.cents)}${suffix}`;
+  if (short) return `${payments.length} ${payments.length === 1 ? "payment" : "payments"} to settle${suffix}`;
   const people = { names: new Map(group.members.map((m) => [m.id, m.name])), you: null };
   const [{ fromId, toId, amountCents }] = payments;
   const more = payments.length - 1;

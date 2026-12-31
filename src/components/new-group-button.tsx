@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type ReactElement, type ReactNode } from "react";
 import { NameDialog } from "@/components/name-dialog";
+import { leaveDialogs } from "@/components/use-back";
 import { createGroup } from "@/lib/store";
 
 export function NewGroupButton({ trigger, children }: { trigger: ReactElement; children: ReactNode }) {
@@ -14,7 +15,8 @@ export function NewGroupButton({ trigger, children }: { trigger: ReactElement; c
       submitLabel="Create group"
       action={async (name) => {
         const id = await createGroup(name, window.location.origin);
-        router.push(`/group?id=${id}`);
+        leaveDialogs();
+        router.replace(`/group?id=${id}`);
       }}
       trigger={trigger}
     >

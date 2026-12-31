@@ -13,7 +13,7 @@ import { peopleDescription, PeopleBody } from "@/components/members-card";
 import { SectionHeading } from "@/components/section-heading";
 import { SetupAlert } from "@/components/sign-in";
 import { SheetAlerts } from "@/components/sheet-alerts";
-import { TourOffer, useTourFor } from "@/components/tour";
+import { TourOffer, useTourPlace } from "@/components/tour";
 import { useGroup } from "@/components/use-group";
 import { useGroups } from "@/components/use-groups";
 import { useKeepPlace } from "@/components/use-keep-place";
@@ -39,7 +39,7 @@ export function GroupView() {
   const ids = members.map((m) => m.id);
   const { ask } = useYou();
   const nets = netBalances(ids, expenses, payments);
-  useTourFor(!canEdit);
+  useTourPlace({ page: "group", canEdit, empty: isNew });
   useKeepPlace(groupId);
 
   const loaded = groupsList !== null;
@@ -121,6 +121,7 @@ export function GroupView() {
       <GroupTitleBlock sentinelRef={sentinelRef} nets={nets} isNew={isNew} onOpenPanel={openPanel} />
       <SheetAlerts />
       <SetupAlert />
+      <TourOffer page="group" />
       {isNew && (
         <section>
           <SectionHeading title="People" />
@@ -139,7 +140,6 @@ export function GroupView() {
           </div>
         </div>
       )}
-      {!ask && (!isNew || !canEdit) && <TourOffer />}
       <ExpenseList isNew={isNew} />
       <PeoplePanel open={panel === "people"} onOpenChange={onPanelOpenChange} finalFocus={panelFinalFocus} />
       <SharePanel open={panel === "share"} onOpenChange={onPanelOpenChange} finalFocus={panelFinalFocus} />

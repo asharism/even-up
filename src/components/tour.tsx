@@ -2,10 +2,11 @@
 
 import { CircleHelpIcon } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { railButton } from "@/components/account-menu";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { onRemember, recall, remember } from "@/lib/device";
 import { type Place, presentSteps, stayOn, type Step, type TargetId, tourSteps } from "@/lib/tour";
+import { cn } from "@/lib/utils";
 
 // The header, the pages and the guide share no parent component, so they meet here.
 const listeners = new Set<() => void>();
@@ -58,11 +59,16 @@ export function useTourPlace(next: Place) {
 
 const usePlace = () => useSyncExternalStore(subscribe, () => place, () => null);
 
-export function TourButton() {
+export function TourButton({ variant }: { variant: "rail" | "phone" }) {
   if (!usePlace()) return null;
   return (
-    <Button id="tour" variant="ghost" onClick={(e) => start(e.currentTarget)}>
-      <CircleHelpIcon data-icon="inline-start" />
+    <Button
+      data-tour-button
+      variant="ghost"
+      className={cn("pointer-coarse:min-h-11", variant === "rail" && railButton)}
+      onClick={(e) => start(e.currentTarget)}
+    >
+      <CircleHelpIcon className={variant === "rail" ? "size-5" : undefined} />
       Tour
     </Button>
   );
@@ -73,29 +79,25 @@ export function TourOffer({ page }: { page: Place["page"] }) {
   const answered = useSyncExternalStore(onRemember, () => recall("product-tour"), () => "done");
   if (answered === "done" || (answered && page === "home")) return null;
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <CardTitle>
-            <h2>See how Even Up works</h2>
-          </CardTitle>
-          <CardDescription>A short tour points out each part of this page.</CardDescription>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          <Button onClick={(e) => start(e.currentTarget)}>Start the tour</Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              answer("done");
-              // The button that had focus is gone.
-              document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
-            }}
-          >
-            Not now
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+    <div className="flex flex-col gap-3 rounded-xl bg-muted/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-medium">See how Even Up works</h2>
+        <p className="text-sm text-muted-foreground">A short tour points out each part of this page.</p>
+      </div>
+      <div className="flex shrink-0 gap-2">
+        <Button onClick={(e) => start(e.currentTarget)}>Start the tour</Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            answer("done");
+            // The button that had focus is gone.
+            document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
+          }}
+        >
+          Not now
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -117,6 +119,8 @@ const GAP = 12; // around the caption
 type View = { step: Step; number: number; steps: Step[]; spot: CSSProperties; caption: CSSProperties };
 
 const CAPTION = 230; // about the room a caption likes to have
+const TOP = 96; // a group's header while scrolled, and the month under it, cover this much
+const BAR = 64; // and the bar at the bottom of a phone this much
 
 /** Scrolls the target into view and works out where everything goes. */
 function lookAt(target: Element, scroll: boolean): Pick<View, "spot" | "caption"> {
@@ -124,8 +128,11 @@ function lookAt(target: Element, scroll: boolean): Pick<View, "spot" | "caption"
   let box = target.getBoundingClientRect();
   // A long list runs off the bottom, with the caption above it. Anything else goes near the top.
   const long = box.height > height - CAPTION - 2 * PAD - GAP;
-  if (scroll || box.top < 0 || (long ? box.top > height * 0.7 : box.bottom > height)) {
-    const top = long ? Math.min(CAPTION, height * 0.6) : Math.max(PAD + GAP, height / 10 - 30);
+  const inBar = target.closest("[data-fixed]") !== null; // always in view, so there is nothing to scroll
+  const floor = width < 768 ? height - BAR : height;
+  const hidden = (window.scrollY > 0 && box.top < TOP) || (long ? box.top > height * 0.7 : box.bottom > floor);
+  if (!inBar && (scroll || hidden)) {
+    const top = long ? Math.min(CAPTION, height * 0.6) : TOP + PAD;
     window.scrollBy({ top: box.top - top, behavior: "instant" });
     box = target.getBoundingClientRect();
   }
@@ -166,7 +173,8 @@ function Guide({ place }: { place: Place }) {
     return () => {
       // Only once the dialog is gone can the page have focus again. Taking the offer removes it, so
       // there may be nothing to go back to.
-      const back = opener && isVisible(opener) ? opener : document.getElementById("tour");
+      const buttons = document.querySelectorAll<HTMLElement>("[data-tour-button]");
+      const back = opener && isVisible(opener) ? opener : [...buttons].find(isVisible);
       back?.focus();
     };
   }, []);

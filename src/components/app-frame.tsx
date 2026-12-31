@@ -7,6 +7,7 @@ import { AccountMenu } from "@/components/account-menu";
 import { EvenUpLogo } from "@/components/logo";
 import { NewGroupButton } from "@/components/new-group-button";
 import { TourButton } from "@/components/tour";
+import { forgetPlace } from "@/components/use-keep-place";
 import { useAuthStatus } from "@/components/sign-in";
 import { useGroups } from "@/components/use-groups";
 import { Button } from "@/components/ui/button";
@@ -48,10 +49,10 @@ export function AppFrame({
   }
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[4.75rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)]">
+    <div className="min-h-dvh md:grid md:grid-cols-[4.75rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)] min-[112.5rem]:grid-cols-[17rem_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-sidebar md:flex">
         <div className="flex h-14 items-center p-2 lg:px-3">
-          <EvenUpLogo showWord={false} className="mx-auto justify-center lg:hidden" />
+          <EvenUpLogo showWord={false} className="mx-auto justify-center lg:hidden pointer-coarse:min-w-11" />
           <EvenUpLogo className="hidden px-1 lg:flex" />
         </div>
         <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
@@ -65,7 +66,7 @@ export function AppFrame({
                 <LayoutGridIcon className="size-5" aria-hidden="true" />
                 Groups
               </Link>
-              <p className="mx-1 border-t" />
+              <hr className="mx-1" />
               {groupNav}
             </nav>
           )}
@@ -90,7 +91,7 @@ export function AppFrame({
                   </div>
                   <Link
                     href="/"
-                    className="rounded-md px-2 py-1.5 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring"
+                    className="flex items-center rounded-md px-2 py-1.5 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:min-h-11"
                     aria-current={!currentId ? "page" : undefined}
                   >
                     All groups
@@ -104,13 +105,7 @@ export function AppFrame({
                               aria-current="page"
                               className="flex min-h-9 items-center gap-2 rounded-md bg-sidebar-accent px-2 py-1 text-sm font-medium"
                             >
-                              <span className="min-w-0 flex-1 truncate">{g.name}</span>
-                              {!g.canEdit && (
-                                <>
-                                  <EyeIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                                  <span className="sr-only">View only</span>
-                                </>
-                              )}
+                              <GroupRow group={g} />
                             </span>
                             {groupNav && (
                               <div className="flex flex-col gap-0.5 pb-1">{groupNav}</div>
@@ -119,15 +114,10 @@ export function AppFrame({
                         ) : (
                           <Link
                             href={`/group?id=${g.id}`}
+                            onClick={() => forgetPlace(g.id)}
                             className="flex min-h-9 items-center gap-2 rounded-md px-2 py-1 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:min-h-11"
                           >
-                            <span className="min-w-0 flex-1 truncate">{g.name}</span>
-                            {!g.canEdit && (
-                              <>
-                                <EyeIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                                <span className="sr-only">View only</span>
-                              </>
-                            )}
+                            <GroupRow group={g} />
                           </Link>
                         )}
                       </li>
@@ -137,7 +127,7 @@ export function AppFrame({
               ) : (
                 <Link
                   href="/"
-                  className="rounded-md px-2 py-1.5 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring"
+                  className="flex items-center rounded-md px-2 py-1.5 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:min-h-11"
                   aria-current="page"
                 >
                   All groups
@@ -170,15 +160,29 @@ export function AppFrame({
             <AccountMenu />
           </div>
         </div>
-        <main className="mx-auto flex w-full max-w-[76rem] flex-col gap-8 px-4 py-6 max-md:pb-28 md:px-8 md:py-8 lg:px-10">
+        <main className="mx-auto flex w-full max-w-[76rem] min-[112.5rem]:max-w-[86rem] flex-col gap-8 px-4 py-6 max-md:pb-28 md:px-8 md:py-8 lg:px-10">
           {children}
         </main>
         {bar && (
-          <nav aria-label="This group" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background p-1 md:hidden">
+          <nav data-fixed aria-label="This group" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background p-1 md:hidden">
             {bar}
           </nav>
         )}
       </div>
     </div>
+  );
+}
+
+function GroupRow({ group }: { group: { name: string; canEdit: boolean } }) {
+  return (
+    <>
+      <span className="min-w-0 flex-1 truncate">{group.name}</span>
+      {!group.canEdit && (
+        <>
+          <EyeIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="sr-only">View only</span>
+        </>
+      )}
+    </>
   );
 }

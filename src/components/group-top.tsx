@@ -11,12 +11,14 @@ import { NameDialog } from "@/components/name-dialog";
 import { notify } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { leaveDialogs } from "@/components/use-back";
 import { useGroup } from "@/components/use-group";
 import { useYou } from "@/components/use-you";
 import { useScrolledPast } from "@/components/use-scrolled-past";
 import type { Net } from "@/lib/balances";
 import { formatCents } from "@/lib/money";
 import { deleteGroup, renameGroup } from "@/lib/store";
+import { shareTarget, tourTarget } from "@/lib/tour";
 import { cn } from "@/lib/utils";
 import { describeStanding, heldNote } from "@/lib/you";
 
@@ -71,7 +73,8 @@ export function GroupTitleBlock({
                 description="This moves the group's Google Sheet to your Drive trash, for everyone in the group. You can restore it from there for 30 days."
                 action={async () => {
                   await deleteGroup(groupId);
-                  router.push("/");
+                  leaveDialogs();
+                  router.replace("/");
                   notify("Group moved to your Drive trash");
                 }}
                 trigger={<Button variant="ghost" size="icon-sm" className="-mt-1.5 text-muted-foreground md:mt-1 md:pointer-coarse:-mt-1" aria-label="Delete group" />}
@@ -117,18 +120,30 @@ export function GroupTitleBlock({
         <div ref={sentinelRef} className="pointer-events-none absolute right-0 bottom-0 left-0 h-12" aria-hidden="true" />
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2 max-md:hidden">
-        <Button variant="outline" size="default" className="h-9" onClick={(e) => onOpenPanel("share", e.currentTarget)}>
+        <Button
+          {...tourTarget(shareTarget(group))}
+          variant="outline"
+          size="default"
+          className="h-9"
+          onClick={(e) => onOpenPanel("share", e.currentTarget)}
+        >
           <UserPlusIcon data-icon="inline-start" />
           {canEdit ? "Share" : "Sheet"}
         </Button>
         {!isNew && (
-          <Button variant="outline" size="default" className="h-9" onClick={(e) => onOpenPanel("people", e.currentTarget)}>
+          <Button
+            {...tourTarget("people")}
+            variant="outline"
+            size="default"
+            className="h-9"
+            onClick={(e) => onOpenPanel("people", e.currentTarget)}
+          >
             <UsersIcon data-icon="inline-start" />
             People
           </Button>
         )}
         {canEdit && members.length > 0 && (
-          <ExpenseDialog trigger={<Button size="default" className="h-9" />}>
+          <ExpenseDialog trigger={<Button {...tourTarget("add-expense")} size="default" className="h-9" />}>
             <PlusIcon data-icon="inline-start" />
             Add expense
           </ExpenseDialog>
@@ -160,21 +175,21 @@ export function CompactGroupHeader({
     <div
       inert={!show ? true : undefined}
       className={cn(
-        "fixed top-0 right-0 left-0 z-20 h-14 border-b bg-background transition-[opacity,transform,visibility] duration-150 motion-reduce:transition-none md:left-[4.75rem] lg:left-60",
+        "fixed top-0 right-0 left-0 z-20 h-14 border-b bg-background transition-[opacity,transform,visibility] duration-150 motion-reduce:transition-none md:left-[4.75rem] lg:left-60 min-[112.5rem]:left-68",
         show ? "visible opacity-100 translate-y-0" : "invisible -translate-y-2 opacity-0",
       )}
     >
-      <div className="mx-auto flex h-full max-w-[76rem] items-center gap-3 px-4 md:px-8 lg:px-10">
+      <div className="mx-auto flex h-full max-w-[76rem] min-[112.5rem]:max-w-[86rem] items-center gap-3 px-4 md:px-8 lg:px-10">
         <Link
           href="/"
-          className="-ml-3 flex size-11 shrink-0 items-center justify-center md:hidden"
+          className="-ml-3 flex size-11 min-w-11 shrink-0 items-center justify-center md:hidden"
           aria-label="All groups"
         >
           <ArrowLeftIcon className="size-5" />
         </Link>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{group.name}</p>
-          <p className="truncate text-xs text-muted-foreground tabular-nums">{describeStanding(group, nets, you)}</p>
+          <p className="truncate text-xs text-muted-foreground tabular-nums">{describeStanding(group, nets, you, true)}</p>
         </div>
         <nav aria-label="On this page" className="hidden items-center gap-1 md:flex">
           <GroupNav variant="compact" isNew={isNew} inExpenses={inExpenses} onOpenPanel={onOpenPanel} />
@@ -183,7 +198,7 @@ export function CompactGroupHeader({
           <Button
             variant="outline"
             size="default"
-            className="h-9"
+            className="h-9 pointer-coarse:min-w-11"
             aria-label={canEdit ? "Share" : "Sheet"}
             onClick={(e) => onOpenPanel("share", e.currentTarget)}
           >

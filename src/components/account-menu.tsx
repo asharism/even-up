@@ -17,6 +17,10 @@ import { useAuthStatus } from "@/components/sign-in";
 import { signOut } from "@/lib/google/auth";
 import { cn } from "@/lib/utils";
 
+/** A row in the rail; on the slim one an icon above its name. */
+export const railButton =
+  "h-9 w-full justify-start gap-2 px-2 max-lg:h-auto max-lg:min-h-11 max-lg:flex-col max-lg:justify-center max-lg:gap-0.5 max-lg:px-0 max-lg:py-2 max-lg:text-[11px]";
+
 export function AccountMenu({ variant = "icon" }: { variant?: "icon" | "rail" }) {
   const status = useAuthStatus();
   const { theme, setTheme } = useTheme();
@@ -30,15 +34,14 @@ export function AccountMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
             className={cn(
               "pointer-coarse:min-h-11 pointer-coarse:min-w-11",
               variant === "icon" && "size-9",
-              variant === "rail" &&
-                "h-9 w-full justify-start gap-2 px-2 max-lg:mx-auto max-lg:size-9 max-lg:justify-center max-lg:px-0",
+              variant === "rail" && railButton,
             )}
             aria-label="Account and theme"
           />
         }
       >
         <CircleUserRoundIcon className="size-5 shrink-0" />
-        {variant === "rail" && <span className="text-sm max-lg:sr-only">Account</span>}
+        {variant === "rail" && "Account"}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
         <DropdownMenuLabel>Theme</DropdownMenuLabel>

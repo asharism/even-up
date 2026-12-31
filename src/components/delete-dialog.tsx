@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useBack } from "@/components/use-back";
 import { useSubmit } from "@/components/use-submit";
 
 type Props = {
@@ -32,6 +33,10 @@ export function DeleteDialog({
 }: Props & { trigger: ReactElement; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  useBack(open, () => {
+    if (!deleting) setOpen(false);
+    return !deleting;
+  });
   return (
     <AlertDialog open={open} onOpenChange={(next) => !deleting && setOpen(next)}>
       <AlertDialogTrigger render={trigger}>{children}</AlertDialogTrigger>

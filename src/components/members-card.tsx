@@ -10,6 +10,7 @@ import { notify } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { useDraft } from "@/components/use-draft";
 import { useGroup } from "@/components/use-group";
 import { useSubmit } from "@/components/use-submit";
 import { useYou } from "@/components/use-you";
@@ -44,7 +45,7 @@ export function PeopleBody() {
   const { id: groupId, members, canEdit } = group;
   const { ask, people } = useYou();
   const inUse = membersInUse(group);
-  const [name, setName] = useState("");
+  const [name, setName] = useDraft(`person:${groupId}`);
   const [row, setRow] = useState(newRow);
   const { errors, pending, submit, formRef } = useSubmit();
 

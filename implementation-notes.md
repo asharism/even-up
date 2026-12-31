@@ -101,9 +101,17 @@ the user opened, then writes one row.
   checks for unsaved edits and for refreshing depend on that.
 - **Keeping the place:** a reload drops the sign-in and the group arrives late, so the browser can't restore
   the scroll. `use-keep-place.ts` does, per group in sessionStorage. Opening a group from a list starts at the top.
+- **Back closes what is open first** (`use-back.ts`). Every form and question on top of the page has a history
+  entry with the same address, so it works on phones too. A form with typed text asks before closing, and while it
+  asks, Back means "keep editing". Nothing closes while it saves. When a dialog ends on another page (creating or
+  deleting a group), that page replaces the dialog's entry. Known limit: the entries outlive a reload, so after
+  reloading with a form or panel open, one press of Back does nothing visible.
+- Text typed in Share or Add a person isn't asked about, because it is still there when the panel opens again
+  (`use-draft.ts`, in memory only).
 - **Jumps** to Balances and Expenses make no history entries and don't animate: the list can be very long.
 - **In the list of expenses** the month is a heading, so the date block shows the weekday instead. Payments
   aren't grouped and keep the month.
+- **From 1800px** the rail, the page and the column with the months grow together, so rows get only a little longer.
 - **The rail** lists up to 8 groups without balances, because each balance costs a read from Google.
 - `useRemote` holds back a refresh under an open dialog only when it already has data. Otherwise the access
   list in the Share panel would never load.
@@ -115,7 +123,8 @@ the user opened, then writes one row.
   Shares moved to the opened expense, which viewers can open too.
 - The date is a block at the left, so the list can be scanned by day. The year appears above the day only
   when it isn't this year. A screen reader hears the full date, after the description.
-- Payments use the same block. Their names still wrap, because a viewer can't open a payment to read them.
+- Payments and Settle up use two lines too: who pays, then whom. One line wrapped in odd places in a narrow
+  column. Their names still wrap instead of shortening, because a viewer can't open a payment to read them.
 
 ## Sharing from the app
 
@@ -152,13 +161,18 @@ the user opened, then writes one row.
 - Steps are data in `src/lib/tour.ts`. Each names what it points at; `tourTarget` marks that element. A step
   whose target isn't on the page is left out, so `viewer.test.tsx` lists the steps each page must have.
   A new feature needs a step, and a check that the viewer steps are still true.
+- The steps go from the top of the page to the bottom. People and Share are behind buttons, so the tour points at
+  those and says what is there, in the title on a wide screen and in the bar on a phone. It doesn't use the rail or
+  the compact header, because that header is there but invisible at the top.
 - **Own code, no library.** The guide is one native `<dialog>` over the whole screen. The browser keeps
   mouse, keyboard and screen reader away from the page behind it, and handles Esc. A tour library would add
   its own styles and focus handling to fit to ours, and a dependency to keep up, for about 100 lines.
 - The dialog has no `role` attribute on purpose. `use-remote` skips refreshing while an element with
   `role="dialog"` is open, to protect a form. The tour has nothing to lose, so data and access stay fresh.
 - While open it measures every frame. That covers scrolling, turning a phone, data arriving, and the two
-  Add expense buttons, of which one is hidden. If a target disappears it goes to the nearest step left.
+  buttons for each action, of which one is hidden. If a target disappears it goes to the nearest step left.
+- A target is scrolled clear of the compact header and the month under it. One in the phone's bar
+  (`data-fixed`) is always in view, so the page doesn't move.
 - The caption goes where there is more room. A section longer than the screen gets it above.
 - Nothing in it animates.
 - The offer is part of the page and is there from the first moment, so nothing jumps. It shows even while

@@ -12,6 +12,7 @@ import { useYou } from "@/components/use-you";
 import { directDebts, simplifiedPayments, type Net, type Transfer } from "@/lib/balances";
 import { formatCents } from "@/lib/money";
 import type { Payment } from "@/lib/store";
+import { tourTarget } from "@/lib/tour";
 import { cn } from "@/lib/utils";
 import { heldNote, object, pays, type People, subject } from "@/lib/you";
 
@@ -28,9 +29,11 @@ export function BalancesSection({ nets }: { nets: Net[] }) {
     <ul className="flex flex-col divide-y">
       {transfers.map((t) => (
         <li key={`${t.fromId}-${t.toId}`} className="flex items-center gap-3 py-2">
-          <span className="min-w-0 flex-1 text-[0.9375rem] break-words">
-            {subject(people, t.fromId)}{" "}
-            <span className="text-sm text-muted-foreground">{pays(people, t.fromId)}</span> {object(people, t.toId)}
+          <span className="min-w-0 flex-1 break-words">
+            <span className="block text-[0.9375rem] font-medium">{subject(people, t.fromId)}</span>{" "}
+            <span className="block text-sm text-muted-foreground">
+              {pays(people, t.fromId)} <span className="text-foreground">{object(people, t.toId)}</span>
+            </span>
           </span>
           <span className="text-[0.9375rem] font-medium tabular-nums">{formatCents(t.amountCents)}</span>
           {canEdit && (
@@ -38,6 +41,7 @@ export function BalancesSection({ nets }: { nets: Net[] }) {
               suggestion={t}
               trigger={
                 <Button
+                  {...tourTarget("record")}
                   variant="outline"
                   size="sm"
                   aria-label={`Record payment from ${object(people, t.fromId)} to ${object(people, t.toId)}`}
@@ -54,7 +58,7 @@ export function BalancesSection({ nets }: { nets: Net[] }) {
 
   return (
     <>
-      <section>
+      <section {...tourTarget("balances")}>
         <SectionHeading id="balances" title="Balances" />
         <ul className="flex flex-col gap-3 pt-3">
           {nets.map(({ memberId, cents }) => (
@@ -97,7 +101,7 @@ export function BalancesSection({ nets }: { nets: Net[] }) {
             : `Payments that bring everyone back to even${holds ? ", not counting what is on hold" : ""}.`}
         </p>
         {!settled && (
-          <Tabs defaultValue="simplified" className="pt-3">
+          <Tabs {...tourTarget("settle")} defaultValue="simplified" className="pt-3">
             <TabsList className="w-full">
               <TabsTrigger value="simplified">Fewer payments</TabsTrigger>
               <TabsTrigger value="direct">Who owes whom</TabsTrigger>
@@ -130,7 +134,9 @@ export function PaymentsSection() {
         title="Payments"
         action={
           canEdit ? (
-            <PaymentDialog trigger={<Button variant="outline" size="sm" />}>Record payment</PaymentDialog>
+            <PaymentDialog trigger={<Button {...tourTarget("record-payment")} variant="outline" size="sm" />}>
+              Record payment
+            </PaymentDialog>
           ) : undefined
         }
       />
@@ -167,7 +173,7 @@ export function PaymentsSection() {
                 className={cn("mt-2 w-full", payments.length <= 3 && "md:hidden")}
                 onClick={() => setExpanded(true)}
               >
-                {`Show all ${payments.length} payments`}
+                {payments.length === 1 ? "Show 1 payment" : `Show all ${payments.length} payments`}
               </Button>
             )}
           </>
@@ -180,8 +186,11 @@ export function PaymentsSection() {
 function PaymentRow({ payment, people }: { payment: Payment; people: People }) {
   return (
     <>
-      <span className="min-w-0 flex-1 text-[0.9375rem] font-medium break-words">
-        {subject(people, payment.fromId)} paid {object(people, payment.toId)}
+      <span className="min-w-0 flex-1 break-words">
+        <span className="block text-[0.9375rem] font-medium">{subject(people, payment.fromId)}</span>{" "}
+        <span className="block text-sm text-muted-foreground">
+          paid <span className="text-foreground">{object(people, payment.toId)}</span>
+        </span>
       </span>
       <DateBlock date={payment.date} label="month" />
       <span className="text-[0.9375rem] font-medium tabular-nums">{formatCents(payment.amountCents)}</span>
