@@ -1,115 +1,205 @@
-# Even Up
+<p align="center">
+  <img src="src/app/icon.svg" width="72" height="72" alt="">
+</p>
 
-Split shared costs with people you know and see who owes whom, in US dollars.
+<h1 align="center">Even Up</h1>
 
-Even Up is a static website with no server and no database. Each group is a Google Sheet in its
-creator's Drive. The browser talks to Google directly, and the app can open only the files it created
-or that you chose for it (the `drive.file` permission).
+<p align="center">
+  <strong>Split shared costs with people you know, and always see who owes whom.</strong><br>
+  Every group lives in a Google Sheet in its creator's Drive. There is no Even Up database.
+</p>
 
-## Google Cloud setup
+<p align="center">
+  <a href="https://even-up-split.netlify.app"><strong>Open Even Up</strong></a>
+  &nbsp;·&nbsp; <a href="#what-you-can-do">Features</a>
+  &nbsp;·&nbsp; <a href="#security-and-privacy">Security and privacy</a>
+  &nbsp;·&nbsp; <a href="#self-hosting">Host it yourself</a>
+</p>
 
-You need this once, in any Google account. None of these values is a secret: they are visible in the
-finished site, and the restrictions below are what protect them.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/group-dark.webp">
+    <img src="docs/images/group-light.webp" width="300" alt="A group called Lake cabin on a phone. Ana is owed $196.75, and Settle up lists the two payments that make everyone even.">
+  </picture>
+  &nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/split-dark.webp">
+    <img src="docs/images/split-light.webp" width="300" alt="Adding a $60 expense on a phone, split by shares: Ana has 2 shares and pays $30, Bo and Cy have 1 each and pay $15.">
+  </picture>
+</p>
 
-1. In the [Google Cloud console](https://console.cloud.google.com/), create a project. Note its
-   **project number**, shown on the dashboard.
-2. Under **APIs & Services > Library**, enable **Google Sheets API**, **Google Drive API** and
-   **Google Picker API**.
-3. Under **Google Auth Platform**, set up the consent screen with the audience **External**. Under
-   **Data access**, add only the scope `https://www.googleapis.com/auth/drive.file`.
-4. Under **Clients**, create a **Web application** client. Add your site addresses as **Authorized
-   JavaScript origins**: `http://localhost:3000` and later `https://YOUR-SITE.netlify.app`. No
-   redirect address is needed, and Even Up never uses the client secret.
-5. Under **APIs & Services > Credentials**, create an **API key** and restrict it:
-   - Websites: `http://localhost:3000/*`, `https://YOUR-SITE.netlify.app/*` and
-     `https://docs.google.com/*`. Picker runs on that last one and fails without it.
-   - APIs: Google Picker API only.
-6. Under **Audience**, either add everyone's Google account as a test user (up to 100, and Google
-   makes them approve the app again every 7 days), or press **Publish app**. `drive.file` is a
-   non-sensitive scope, so it needs only Google's basic verification.
+For a trip, a shared home or a regular dinner. Even Up runs in the browser on a phone or a computer, with
+nothing to install. It works in US dollars and keeps track only: you pay each other the way you already do.
 
-## Run it on your computer
+## How it works
 
-Needs Node.js 22 or newer.
+1. **Sign in with Google and make a group.** Even Up creates a Google Sheet for it in your Drive.
+2. **Add the people** who share the costs. A name is enough; they don't need an account.
+3. **Add expenses** as they happen. Even Up works out everyone's share.
+4. **Settle up.** See who should pay whom, pay each other, and record it.
 
-```sh
-npm install
-cp .env.example .env.local   # then fill in the three values
-npm run dev                  # http://localhost:3000, reachable from this computer only
-```
+Invite others whenever you like, to add expenses with you or just to look.
 
-| Setting | Value |
-| --- | --- |
-| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Client ID from step 4 |
-| `NEXT_PUBLIC_GOOGLE_API_KEY` | API key from step 5 |
-| `NEXT_PUBLIC_GOOGLE_APP_ID` | Project number from step 1 |
+## What you can do
 
-If any is missing, the app says which. Without the API key or the project number everything works
-except opening groups that other people share. The address must be exactly `http://localhost:3000`, so
-the app won't start on another port if that one is taken.
+### Keep a group for everything you share
 
-## Put it on Netlify
+Make as many groups as you need, one for each trip, home or habit. The list of groups says where each of the
+latest ones stands, so you can see what you owe without opening them.
 
-1. Create a Netlify site from this repository. `netlify.toml` already has the build command, the
-   folder to publish (`out`) and the Node version.
-2. Add the three settings above as environment variables. They are built into the site, so **deploy
-   again after changing them**.
-3. Add the site's address to the client (step 4) and the API key (step 5).
+### Split it the way you agreed
 
-The build also writes `out/_headers` with the security headers, including a Content-Security-Policy
-that allows only this site and the Google addresses it needs.
+An expense is split equally between everyone unless you say otherwise. Untick anyone who wasn't part of it,
+or choose another way:
 
-## Share a group
+- **Equally:** everyone ticked pays the same.
+- **Amounts:** type what someone owes. Whoever you leave empty shares the rest.
+- **Percent:** the same, with parts of 100%.
+- **Shares:** someone with 2 shares pays twice as much as someone with 1.
 
-1. In the group, enter the person's Google email under **Share this group**, choose **Can edit** or
-   **Can view**, and press **Share and email them**. They become an Editor or a Viewer of the Sheet, and
-   Google emails them the invite link.
-2. You can also send the invite link yourself. The link alone gives nobody access.
-3. The first time, they sign in with that email, press **Choose the file** and select the group's
-   Sheet. Google requires this once per person before the app may open a file someone else made. After
-   that the group is in their list.
+Every split adds up to the exact cent.
 
-**While the Google app is in Testing**, only people listed as test users (setup step 6) can sign in.
-Google still emails anyone else you invite, but they can't get into Even Up until you add them there.
+### Settle up without the arithmetic
 
-**Viewers** see everything in the group but can't change it, and Google enforces that. They aren't one of
-the people, so they are never in a split, a balance or a payment. Don't add them under **People**.
+**Balances** show who is owed and who owes. **Settle up** then gives you two ways to get even:
 
-**Who has access** lists everyone who can open the Sheet. There you can switch someone between Can edit
-and Can view, or remove them, but not the owner. Editors can do this too, unless the owner turned that
-off in Google Sheets.
+- **Fewer payments** is the short way. You may pay someone you shared nothing with.
+- **Who owes whom** goes pair by pair, from what those two people actually shared.
 
-## The tour
+Pay each other as you normally would, then press **Record**, and the balances follow.
 
-A short tour is offered once per browser, and the **?** at the top opens it again at any time. Inside a
-group you can only view, it covers only what you can do there.
+### Find any expense, and pause the ones in dispute
 
-## Which one is you
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/expenses-dark.webp">
+    <img src="docs/images/expenses-light.webp" width="340" alt="The list of expenses, each with its date at the left, what it was for, who paid and the amount. Boat hire is marked On hold.">
+  </picture>
+</p>
 
-Even Up asks once per group which person you are. It then says what you owe, and starts new expenses
-with you as the payer. The answer is kept in this browser, separately for each Google account, and
-can be changed under **People**. The Sheet always holds real names. It is a convenience, not proof of
+The list puts the date first, then what it was for, who paid and how much. Open an expense for everyone's
+share.
+
+Disagree about one? Open it and press **Put on hold**. It stays in the list for everyone, marked **On hold**,
+but counts for nothing in the balances or in Settle up, and the group says how much is on hold. **Take off
+hold** counts it again in full. The first time a group uses this, anyone with an older copy of Even Up still
+open is asked to reload.
+
+### Share it, and choose who can change it
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/share-dark.webp">
+    <img src="docs/images/share-light.webp" width="340" alt="Sharing a group by email with Can edit or Can view, and the list of who has access.">
+  </picture>
+</p>
+
+Enter someone's Google email under **Share this group**, and Google emails them an invite link. You can also
+copy the link and send it yourself; the link alone gives nobody access.
+
+- **Can edit** lets them add and change expenses, payments and people.
+- **Can view** lets them see everything and change nothing. They are never part of a split, a balance or a
+  payment, so don't add them under **People**.
+
+**Who has access** lists everyone who can open the group. You can switch someone between the two or remove
+them, but not the owner. People who can edit can do this too, unless the owner turned that off in Google Sheets.
+
+The first time someone opens your invite, they sign in with the email you invited, press **Choose the file**
+and select the group's Sheet. Google asks for this once per person and group. After that, it is in their list.
+If Google tells them access is blocked, the site's Google app may still be
+[in Testing](SELF-HOSTING.md#5-let-other-people-in), where only people its owner has listed can sign in.
+
+### It knows which one is you
+
+Even Up asks once per group **which one is you**. It then says "You owe" or "You are owed", and starts new
+expenses with you as the payer. You can change the answer under **People**. It is kept in this browser,
+separately for each Google account, and the Sheet always holds real names. It is a convenience, not proof of
 who added something.
 
-## Put an expense on hold
+### Take a tour, if you want one
 
-If you disagree about an expense, open it and press **Put on hold**. It stays in the list, marked **On
-hold**, for everyone in the group, but counts for nothing in the balances or in Settle up. The group says
-how much is on hold. **Take off hold** counts it again in full.
+A short tour is offered once per browser, and the **?** at the top opens it again at any time. Inside a group
+you can only view, it covers only what you can do there.
 
-The first time a group uses this, anyone who still has an older copy of Even Up open is asked to reload.
+### At home on a phone, a computer, and in the dark
 
-## Your data
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/desktop-dark.webp">
+    <img src="docs/images/desktop-light.webp" width="800" alt="The same group on a computer, with Balances and Settle up side by side above the expenses.">
+  </picture>
+</p>
 
-- Make changes in the app, not in the Sheet. The first tab says so, and the other tabs show a warning.
-- If a row was changed by hand and no longer makes sense, the app names it and leaves it out of the
-  balances. **File > Version history** in Google Sheets can restore an earlier copy.
+The same app fits a small phone and a wide screen. It follows your device's light or dark setting, or you can
+choose one at the top.
+
+<!-- New features: add a "###" section here, above "Security and privacy". -->
+
+## Security and privacy
+
+**There is no Even Up server or database.** Even Up is a set of plain web pages. The app sends your expenses
+straight from your browser to Google, and never to whoever runs the site.
+
+- **The data stays in Google Drive.** Each group is a Google Sheet in the Drive of whoever created it. They can open,
+  copy, download or delete it without Even Up.
+- **It can't look around your Drive.** Even Up asks Google for one permission, `drive.file`. It lets the app
+  read and change only the files it made and the ones you choose for it. Google enforces that limit.
+- **Your sign-in isn't stored.** Google's access token is kept in the page's memory only. It is gone when you
+  close or reload the page, and stops working after about an hour. Even Up never sees your password.
+- **View only is enforced by Google.** People with Can view are Viewers of the Sheet itself. Google refuses
+  their changes, whatever they do to the app.
+- **The page is restricted.** The site is sent with a Content-Security-Policy: only the site's own scripts and Google's
+  can run, and the page can connect only to this site and the Google services it needs. Other headers stop other
+  sites from showing Even Up inside theirs, and turn off the camera, microphone and location.
+- **No analytics, ads or tracking** in Even Up's code. The only outside scripts it loads are Google's, for
+  signing in and choosing a file.
+
+### What this doesn't protect you from
+
+- **Anyone who can edit a group can change anything in it,** in the app or directly in the Sheet, where the
+  app's checks don't apply. They can usually invite others too, so share with people you trust. Rows that no longer
+  make sense are named and left out, but a believable false one is not caught.
+- **Anyone who can view can see everything,** and can usually copy or download the Sheet.
+- **Sharing set in Google Sheets counts too.** If you turn on access for "anyone with the link" or for a Google
+  Group there, people get whatever that allows, even if Even Up lists them as Can view. Even Up never turns that
+  on by itself.
+- **Google sees what Google normally sees.** Your groups are Google Sheets, so Google stores and handles everything in
+  them under its own terms. Its sign-in script loads as soon as you open Even Up, and its
+  file-choosing script when you open a shared group.
+- **The website's host sees normal visits,** such as your internet address and the address of the page you opened. For
+  a group, that address includes the ID of its file. The ID by itself gives nobody access, and the app never sends
+  your expenses to the host.
+- **Some things stay in this browser** (local storage): the theme you picked, that you have signed in before, that
+  you've seen the tour, and for each group which person is you and who paid last. Those last two are stored with
+  Google's ID for your account and the ID of the group's file. Never the token, your email address or your expenses.
+  Clearing the site's data removes them.
+- **Signing out doesn't withdraw the permission.** Even Up forgets the token, but to take the permission back
+  remove Even Up from your Google Account's third-party connections.
+- **Deleted expenses stay in the Sheet,** marked as deleted, and Google keeps older versions of the file.
+- **The site's Google client ID and API key are public.** That is by design, and they open nobody's data. Whoever
+  runs a copy must [restrict them](SELF-HOSTING.md#2-set-up-google-cloud) so other sites can't use them.
+- **You trust whoever runs the copy you use,** because they choose the code it serves. If you host it yourself,
+  that is you, and its safety also depends on your own Google and hosting accounts.
+
+## Good to know about your data
+
+- Make changes in the app, not in the Sheet. The Sheet's first tab says so, and the other tabs show a warning.
+- If a row was changed by hand and no longer makes sense, the app names it and leaves it out of the balances.
+  **File > Version history** in Google Sheets can restore an earlier copy.
 - To back a group up, use **File > Make a copy** or **File > Download** in Google Sheets.
 - Deleting a group moves its Sheet to the creator's Drive trash.
-- Signing in lasts about an hour and ends when the page is reloaded, because the app never stores
-  Google's token.
+- Signing in lasts about an hour and ends when the page is reloaded, because the app never stores Google's token.
 
-## Checks
+## Self-hosting
+
+Even Up is a static website, so you can run your own copy with your own Google project. The
+**[self-hosting guide](SELF-HOSTING.md)** starts from nothing: the Google Cloud setup, each setting and where to
+find it, running it on your computer, putting it on Netlify, and what to do when something doesn't work.
+
+## For developers
+
+Next.js, exported as static files, with Google Sheets as the only storage. It needs Node.js 22 or newer.
+[Run it on your computer](SELF-HOSTING.md#3-run-it-on-your-computer) first, then check changes with:
 
 ```sh
 npm run lint
@@ -117,3 +207,10 @@ npm run typecheck
 npm test
 npm run build      # writes the site to out/
 ```
+
+[implementation-notes.md](implementation-notes.md) explains how it fits together, how the Sheet is laid out, and
+the decisions and known limits behind it.
+
+## License
+
+[Apache License 2.0](LICENSE)
