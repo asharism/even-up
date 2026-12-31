@@ -31,6 +31,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
+import { useBack } from "@/components/use-back";
 
 type Controls = {
   close: () => void;
@@ -83,7 +84,7 @@ function useVisibleArea() {
 const VISIBLE_AREA =
   "flex max-h-[max(16rem,calc(var(--visible-height,100dvh)-1rem))] flex-col gap-0 p-0 transition-none sm:max-w-md pointer-coarse:top-[calc(var(--visible-top,0px)+0.5rem)] pointer-coarse:max-w-[calc(100%-1rem)] pointer-coarse:translate-y-0 pointer-coarse:sm:max-w-md";
 
-function VisibleArea() {
+export function VisibleArea() {
   useVisibleArea();
   return null;
 }
@@ -116,6 +117,18 @@ export function FormDialog({
   const [edited, setEdited] = useState(false);
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
+  /** Closes, unless there is something to lose. Says whether it did. */
+  const tryClose = () => {
+    if (saving) return false; // if saving fails, the message needs somewhere to appear
+    if (edited) setAsking(true);
+    else setOpen(false);
+    return !edited;
+  };
+  useBack(open, tryClose);
+  useBack(asking, () => {
+    setAsking(false);
+    return true;
+  });
   const controls = useMemo<Controls>(
     () => ({
       close: () => {
@@ -136,12 +149,8 @@ export function FormDialog({
         if (next) {
           setEdited(false);
           setOpen(true);
-        } else if (saving) {
-          return; // if saving fails, the message needs somewhere to appear
-        } else if (edited) {
-          setAsking(true);
         } else {
-          setOpen(false);
+          tryClose();
         }
       }}
     >

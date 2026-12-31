@@ -9,7 +9,7 @@ const ids = (steps: { id: string }[]) => steps.map((s) => s.id);
 
 describe("what the tour says", () => {
   it.each([
-    "the people", "Add an expense", "split equally", "amounts, percent or shares", "Settle up", "record it here",
+    "The people", "Add an expense", "split equally", "amounts, percent or shares", "Settle up", "record it here",
     "Put on hold", "Can edit", "Can view", "Google Sheet", "not in the Sheet",
   ])("covers %s", (feature) => {
     expect(words(editor)).toContain(feature);
@@ -29,21 +29,21 @@ describe("what the tour says", () => {
 
 describe("which steps are shown", () => {
   it("leaves out what isn't on the page", () => {
-    expect(ids(present(editor, "sheet-link", "balances"))).toEqual(["balances", "sheet"]);
+    expect(ids(present(editor, "people", "balances"))).toEqual(["people", "balances"]);
   });
 
   // Telling someone to invite people makes no sense when Google won't let them.
-  it("explains the link instead of inviting when there is no invite form", () => {
-    expect(ids(present(editor, "share-role", "share-link"))).toEqual(["share"]);
-    expect(ids(present(editor, "share-link"))).toEqual(["link"]);
+  it("explains the link instead of inviting when there is nobody to invite", () => {
+    expect(ids(present(editor, "share"))).toEqual(["share", "sheet"]);
+    expect(ids(present(editor, "share-link"))).toEqual(["link", "sheet"]);
   });
 
   it("goes to the nearest step when the current one disappears", () => {
     const all = tourSteps(editor);
-    const left = presentSteps(all, (t) => ["balances", "add-expense", "share-role"].includes(t));
+    const left = presentSteps(all, (t) => ["balances", "add-expense", "first-expense"].includes(t));
     expect(stayOn(all, left, "add-expense")?.id).toBe("add-expense");
-    expect(stayOn(all, left, "settle")?.id).toBe("add-expense");
-    expect(stayOn(all, left, "sheet")?.id).toBe("share");
+    expect(stayOn(all, left, "settle")?.id).toBe("expense");
+    expect(stayOn(all, left, "sheet")?.id).toBe("balances");
     expect(stayOn(all, [], "sheet")).toBeUndefined();
   });
 

@@ -75,7 +75,7 @@ export function SetupAlert() {
       <SettingsIcon />
       <AlertTitle>Opening shared groups isn&apos;t set up yet</AlertTitle>
       <AlertDescription>
-        Your own groups work. Invite links need {missingConfig.join(" and ")}. See the README.
+        Your own groups work. Invite links need {missingConfig.join(" and ")}. See SELF-HOSTING.md.
       </AlertDescription>
     </Alert>
   );
@@ -97,8 +97,8 @@ export function RequireSignIn({ forGroup, children }: { forGroup?: boolean; chil
               <h1>Even Up isn&apos;t set up yet</h1>
             </EmptyTitle>
             <EmptyDescription>
-              Whoever runs this site needs to add these settings and build it again. The README explains where to find
-              each one.
+              Whoever runs this site needs to add these settings and build it again. The self-hosting guide
+              (SELF-HOSTING.md) explains where to find each one.
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>

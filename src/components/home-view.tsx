@@ -4,7 +4,7 @@ import { ChevronRightIcon, PlusIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { NewGroupButton } from "@/components/new-group-button";
-import { TourOffer } from "@/components/tour";
+import { TourOffer, useTourPlace } from "@/components/tour";
 import { forgetPlace, useKeepPlace } from "@/components/use-keep-place";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,23 +18,27 @@ import {
 import { recall } from "@/lib/device";
 import { getAccountId } from "@/lib/google/api";
 import { type GroupSummary, loadStanding } from "@/lib/store";
+import { tourTarget } from "@/lib/tour";
 import { describeStanding, whoIsYou, youKey } from "@/lib/you";
 
 /** Each one costs a request to Google, so only the most recently changed groups get a standing. */
 const MAX_STANDINGS = 10;
 
 export function HomeView({ groups }: { groups: GroupSummary[] }) {
+  const empty = groups.length === 0;
+  useTourPlace({ page: "home", empty });
   useKeepPlace("groups");
   const newGroup = (
-    <NewGroupButton trigger={<Button />}>
+    <NewGroupButton trigger={<Button {...tourTarget("new-group")} />}>
       <PlusIcon data-icon="inline-start" />
       New group
     </NewGroupButton>
   );
 
-  if (groups.length === 0) {
+  if (empty) {
     return (
       <>
+        <TourOffer page="home" />
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -45,7 +49,7 @@ export function HomeView({ groups }: { groups: GroupSummary[] }) {
                 Start with a group
               </h1>
             </EmptyTitle>
-            <EmptyDescription>
+            <EmptyDescription {...tourTarget("home-data")}>
               A group is any set of people who share costs: a household, a trip, a regular dinner. Each
               one is saved as a Google Sheet in your Drive. To join someone else&apos;s, open the link
               they sent you.
@@ -53,25 +57,26 @@ export function HomeView({ groups }: { groups: GroupSummary[] }) {
           </EmptyHeader>
           <EmptyContent>{newGroup}</EmptyContent>
         </Empty>
-        <TourOffer />
       </>
     );
   }
 
   return (
-    <>
+    <div className="flex max-w-3xl flex-col gap-8">
       <div className="flex items-center justify-between gap-4">
         <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none md:text-3xl">
           Groups
         </h1>
         {newGroup}
       </div>
-      <ul className="flex max-w-3xl flex-col divide-y overflow-hidden rounded-xl border bg-card">
+      <TourOffer page="home" />
+      <ul className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card">
         {groups.map((group, i) => (
           <li key={group.id}>
             <Link
               href={`/group?id=${group.id}`}
               onClick={() => forgetPlace(group.id)}
+              {...(i === 0 && tourTarget("first-group"))}
               className="flex items-center gap-4 p-4 outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
             >
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -90,8 +95,7 @@ export function HomeView({ groups }: { groups: GroupSummary[] }) {
           </li>
         ))}
       </ul>
-      <TourOffer />
-    </>
+    </div>
   );
 }
 

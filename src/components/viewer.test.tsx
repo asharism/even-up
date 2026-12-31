@@ -160,9 +160,7 @@ describe("what a viewer sees in a group", () => {
       "button:Sheet",
       "button:Sheet",
       "button:Sheet",
-      "button:Show all 1 payments",
-      "button:Take the tour",
-      "button:Take the tour",
+      "button:Show 1 payment",
       "button:TicketsOn holdBo paidDec 29, 2026Tue29$80.00",
       "button:Who owes whom",
       "link:",
@@ -245,13 +243,13 @@ describe("what the tour points at", () => {
 
   it("is all there in a group", () => {
     expect(stepsOn(render({ ...groupBase, canEdit: true }), group(true))).toEqual(
-      ["balances", "settle", "record", "add-expense", "expense", "people", "share", "sheet"],
+      ["people", "add-expense", "share", "sheet", "balances", "settle", "record", "expense"],
     );
     expect(stepsOn(render({ ...groupBase, canEdit: false }), group(false))).toEqual(
-      ["viewer", "balances", "settle", "expense", "sheet"],
+      ["viewer", "sheet", "balances", "settle", "expense"],
     );
     const shareless = render({ ...groupBase, canEdit: true, canShare: false });
-    expect(stepsOn(shareless, group(true)).slice(-2)).toEqual(["link", "sheet"]);
+    expect(stepsOn(shareless, group(true)).slice(2, 4)).toEqual(["link", "sheet"]);
   });
 
   it("is what a new group has", () => {
@@ -259,9 +257,8 @@ describe("what the tour points at", () => {
     expect(stepsOn(render(empty), group(true, true))).toEqual(["people", "share", "sheet"]);
     const people = { ...empty, members: groupBase.members };
     expect(stepsOn(render(people), group(true, true))).toEqual(
-      ["people", "balances", "record", "add-expense", "share", "sheet"],
+      ["people", "add-expense", "share", "sheet"],
     );
-    expect(stepsOn(render({ ...people, canEdit: false }), group(false, true))).toEqual(["viewer", "balances", "sheet"]);
+    expect(stepsOn(render({ ...people, canEdit: false }), group(false, true))).toEqual(["viewer", "sheet"]);
   });
-});
 });

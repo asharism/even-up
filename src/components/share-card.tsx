@@ -17,6 +17,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useDraft } from "@/components/use-draft";
 import { useGroup } from "@/components/use-group";
 import { useRemote } from "@/components/use-remote";
 import { useSubmit } from "@/components/use-submit";
@@ -85,7 +86,7 @@ const HINTS: Record<Role, string> = {
 function Invite({ link }: { link: string }) {
   const { group, refresh } = useGroup();
   const { data: access, error, reload } = useRemote(useCallback(() => listAccess(group.id), [group.id]));
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useDraft(`share-email:${group.id}`);
   const [role, setRole] = useState<Role>("writer");
   const [result, setResult] = useState("");
   const { errors, setErrors, pending, submit, formRef } = useSubmit();
@@ -133,7 +134,7 @@ function Invite({ link }: { link: string }) {
             />
           )}
         </LabelledField>
-        <Field {...tourTarget("share-role")}>
+        <Field>
           <FieldLabel>What they can do</FieldLabel>
           <ToggleGroup
             aria-label="What they can do"

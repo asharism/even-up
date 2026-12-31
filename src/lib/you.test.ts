@@ -113,4 +113,12 @@ describe("wording", () => {
     expect(describeStanding(group, nets(300, -300, 0), "cy")).toBe(`You are even${note}`);
     expect(describeStanding(group, nets(300, -300, 0), null)).toBe(`To settle: Bo pays Ana $3.00${note}`);
   });
+
+  // The header of a scrolled page is one short line beside its buttons. The amounts must survive there.
+  it("fits the header that stays in view", () => {
+    const group = { members, badRows: [], payments: [], expenses: [{ onHold: true, amountCents: 4000 }] } as never;
+    expect(describeStanding(group, nets(300, -300, 0), "bo", true)).toBe("You owe $3.00, $40.00 on hold");
+    expect(describeStanding(group, nets(300, -300, 0), null, true)).toBe("1 payment to settle, $40.00 on hold");
+    expect(describeStanding(group, nets(300, 200, -500), null, true)).toBe("2 payments to settle, $40.00 on hold");
+  });
 });

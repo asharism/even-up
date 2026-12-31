@@ -13,6 +13,7 @@ import { useYou } from "@/components/use-you";
 import { byMonth, matchesExpense } from "@/lib/expense-list";
 import { formatCents } from "@/lib/money";
 import type { Expense } from "@/lib/store";
+import { tourTarget } from "@/lib/tour";
 import { cn } from "@/lib/utils";
 import { type People, subject } from "@/lib/you";
 
@@ -102,7 +103,7 @@ export function ExpenseList({ isNew }: { isNew: boolean }) {
                 aria-labelledby={`month-${month.key}`}
                 className={cn(i > 0 && "border-t pt-3 pb-3")}
               >
-                <div className="lg:grid lg:grid-cols-[9rem_minmax(0,1fr)] lg:gap-x-6">
+                <div className="lg:grid lg:grid-cols-[9rem_minmax(0,1fr)] min-[112.5rem]:grid-cols-[14rem_minmax(0,1fr)] lg:gap-x-6">
                   <h3
                     id={`month-${month.key}`}
                     className="sticky top-14 z-10 bg-background py-2 text-sm font-semibold lg:top-[4.5rem] lg:self-start lg:pt-2.5"
@@ -112,7 +113,10 @@ export function ExpenseList({ isNew }: { isNew: boolean }) {
                   <ul className="flex flex-col divide-y">
                     {month.expenses.map((expense) => (
                       <li key={expense.id}>
-                        <ExpenseDialog expense={expense} trigger={<button type="button" className={listRowClass} />}>
+                        <ExpenseDialog
+                          expense={expense}
+                          trigger={<button {...tourTarget("first-expense")} type="button" className={listRowClass} />}
+                        >
                           <ExpenseRow expense={expense} people={people} />
                         </ExpenseDialog>
                       </li>
