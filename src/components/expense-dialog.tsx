@@ -43,6 +43,7 @@ export function ExpenseDialog({
   return (
     <FormDialog
       key={String(canEdit)} // closes an open form when it can no longer be saved
+      side
       title={!canEdit ? "Expense" : form.expense ? "Edit expense" : "Add an expense"}
       trigger={trigger}
       focusId={!canEdit || form.expense ? undefined : "amount"}
@@ -164,6 +165,7 @@ function ExpenseForm({ expense }: Props) {
 
   return (
     <DialogForm
+      side
       formRef={formRef}
       pending={pending}
       onSubmit={() => {

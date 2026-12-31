@@ -88,6 +88,10 @@ function VisibleArea() {
   return null;
 }
 
+/** The same for a panel at the right side from `md` up, which leaves the list beside it readable. */
+export const SIDE_VISIBLE_AREA =
+  "flex flex-col gap-0 p-0 transition-none max-md:max-h-[max(16rem,calc(var(--visible-height,100dvh)-1rem))] max-md:sm:max-w-md max-md:pointer-coarse:top-[calc(var(--visible-top,0px)+0.5rem)] max-md:pointer-coarse:max-w-[calc(100%-1rem)] max-md:pointer-coarse:translate-y-0 max-md:pointer-coarse:sm:max-w-md";
+
 /** A dialog with a form in it. `form` is mounted anew each time the dialog opens. */
 export function FormDialog({
   title,
@@ -96,6 +100,7 @@ export function FormDialog({
   children,
   form,
   focusId,
+  side = false,
 }: {
   title: string;
   description?: string;
@@ -105,6 +110,7 @@ export function FormDialog({
   form: ReactNode;
   /** The field to start in. Leave out when there is something to read or check first. */
   focusId?: string;
+  side?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [edited, setEdited] = useState(false);
@@ -141,15 +147,18 @@ export function FormDialog({
     >
       <DialogTrigger render={trigger}>{children}</DialogTrigger>
       <DialogContent
+        side={side}
         initialFocus={focusId ? () => document.getElementById(focusId) : undefined}
-        className={VISIBLE_AREA}
+        className={side ? SIDE_VISIBLE_AREA : VISIBLE_AREA}
       >
         <VisibleArea />
-        <DialogHeader className="shrink-0 p-4 pr-12">
+        <DialogHeader className={side ? "shrink-0 p-5 pr-12" : "shrink-0 p-4 pr-12"}>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-        <FormDialogContext value={controls}>{form}</FormDialogContext>
+        <FormDialogContext value={controls}>
+          {side ? <div className="flex min-h-0 flex-1 flex-col">{form}</div> : form}
+        </FormDialogContext>
         <AlertDialog open={asking} onOpenChange={setAsking}>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -177,6 +186,7 @@ export function DialogForm({
   messages,
   actions,
   children,
+  side = false,
 }: {
   formRef: RefObject<HTMLFormElement | null>;
   pending: boolean;
@@ -184,6 +194,7 @@ export function DialogForm({
   messages?: ReactNode;
   actions: ReactNode;
   children: ReactNode;
+  side?: boolean;
 }) {
   const { markEdited, setSaving } = useFormDialog();
   useEffect(() => setSaving(pending), [pending, setSaving]);
@@ -196,12 +207,24 @@ export function DialogForm({
         e.preventDefault();
         if (!pending) onSubmit();
       }}
-      className="flex min-h-0 flex-col"
+      className={side ? "flex min-h-0 flex-1 flex-col" : "flex min-h-0 flex-col"}
     >
-      <div className="min-h-0 scroll-py-3 overflow-y-auto overscroll-contain px-4 pt-1 pb-4">
+      <div
+        className={
+          side
+            ? "min-h-0 flex-1 scroll-py-3 overflow-y-auto overscroll-contain px-5 pt-1 pb-4"
+            : "min-h-0 scroll-py-3 overflow-y-auto overscroll-contain px-4 pt-1 pb-4"
+        }
+      >
         <FieldGroup>{children}</FieldGroup>
       </div>
-      <DialogFooter className="m-0 shrink-0 flex-col gap-3 px-4 py-3 sm:flex-col">
+      <DialogFooter
+        className={
+          side
+            ? "m-0 shrink-0 flex-col gap-3 rounded-none border-t px-5 py-3 sm:flex-col"
+            : "m-0 shrink-0 flex-col gap-3 px-4 py-3 sm:flex-col"
+        }
+      >
         {messages}
         <div className="flex items-center justify-between gap-2">{actions}</div>
       </DialogFooter>

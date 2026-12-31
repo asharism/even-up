@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import NotFound from "@/app/not-found";
+import { AppFrame } from "@/components/app-frame";
 import { GroupView } from "@/components/group-view";
 import { LoadProblem } from "@/components/load-problem";
 import { Loading } from "@/components/loading";
@@ -51,14 +52,18 @@ function GroupLoader({ id }: { id: string }) {
 
   // Access can also be taken away later, so this comes before showing an older copy.
   if (error instanceof GoogleError && error.kind === "no-access") {
-    return <OpenShared groupId={id} onOpened={reload} />;
+    return (
+      <AppFrame back groupId={id}>
+        <OpenShared groupId={id} onOpened={reload} />
+      </AppFrame>
+    );
   }
   if (!data || !group) {
     return (
-      <>
+      <AppFrame back groupId={id}>
         <LoadProblem error={error} title="This group couldn't be loaded" onRetry={() => void reload()} />
         {!error && <Loading>Loading group</Loading>}
-      </>
+      </AppFrame>
     );
   }
 

@@ -41,7 +41,7 @@ export function SheetAlerts() {
               ))}
             </ul>
             <span>
-              Rows with problems are left out of everything below.{" "}
+              Rows with problems are left out of the lists and the balances.{" "}
               {viewer ? (
                 "Someone who can edit the group can fix them."
               ) : (

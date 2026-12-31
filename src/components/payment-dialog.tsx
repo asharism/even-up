@@ -31,6 +31,7 @@ export function PaymentDialog({
 }: Props & { trigger: ReactElement; children: ReactNode }) {
   return (
     <FormDialog
+      side
       title={form.payment ? "Edit payment" : "Record a payment"}
       description="Log money that has already changed hands. Even Up doesn't move any money."
       trigger={trigger}
@@ -68,6 +69,7 @@ function PaymentForm({ payment, suggestion }: Props) {
 
   return (
     <DialogForm
+      side
       formRef={formRef}
       pending={pending}
       onSubmit={() => {

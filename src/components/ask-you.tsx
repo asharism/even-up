@@ -5,7 +5,6 @@ import { FormDialog, useFormDialog } from "@/components/form-dialog";
 import { FormError, LabelledField } from "@/components/form-parts";
 import { notify } from "@/components/notice";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useGroup } from "@/components/use-group";
@@ -18,18 +17,17 @@ const WHY = "Even Up can then show what you owe and fill in your name. It's only
 /** Asked once per group. It waits in the page instead of blocking it. */
 export function AskYou() {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>Which one is you?</h2>
-        </CardTitle>
-        <CardDescription>{WHY}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {/* The card goes away, so focus needs somewhere to be. */}
-        <Choices onDone={() => document.getElementById("group-name")?.focus({ preventScroll: true })} skipLabel="Skip" />
-      </CardContent>
-    </Card>
+    <div className="rounded-xl bg-muted/60 p-4">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold">Which one is you?</h2>
+          <p className="text-sm text-muted-foreground">{WHY}</p>
+        </div>
+        <div className="shrink-0 lg:max-w-md lg:flex-1">
+          <Choices onDone={() => document.getElementById("group-name")?.focus({ preventScroll: true })} skipLabel="Skip" />
+        </div>
+      </div>
+    </div>
   );
 }
 

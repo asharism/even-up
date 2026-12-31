@@ -88,6 +88,27 @@ the user opened, then writes one row.
   refreshing while it shows.
 - **Not done:** undo for deletes, because saving refuses deleted rows on purpose.
 
+## The layout
+
+- One page scrolls. The rail stays put, and the list of expenses is last, so nothing hides below it.
+- **The compact header** is an overlay that is always mounted. Showing it moves nothing, and hiding it can't
+  close a form opened from it. A 48px marker at the end of the title block turns it on when fully gone and off
+  when fully back; between the two it stays as it was, so it can't flicker at the edge.
+- **People and Share are panels**, not sections, so they are one press away at any depth and the place in the
+  list is kept. The open one is in the address (`panel=`), so Back closes it and a reload keeps it. The invite
+  link never contains it.
+- **From 768px, forms open at the right** and the list stays readable beside them. They are still modal: the
+  checks for unsaved edits and for refreshing depend on that.
+- **Keeping the place:** a reload drops the sign-in and the group arrives late, so the browser can't restore
+  the scroll. `use-keep-place.ts` does, per group in sessionStorage. Opening a group from a list starts at the top.
+- **Jumps** to Balances and Expenses make no history entries and don't animate: the list can be very long.
+- **In the list of expenses** the month is a heading, so the date block shows the weekday instead. Payments
+  aren't grouped and keep the month.
+- **The rail** lists up to 8 groups without balances, because each balance costs a read from Google.
+- `useRemote` holds back a refresh under an open dialog only when it already has data. Otherwise the access
+  list in the Share panel would never load.
+- **Balance bars** grow from a center line: owed to the right, owing to the left. They only repeat the text.
+
 ## Rows in the lists
 
 - An expense row is two lines at every width: description, then who paid. Both shorten with an ellipsis.
