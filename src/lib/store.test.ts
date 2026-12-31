@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeGoogle, type FakeRequest } from "../../test/fake-google";
-import { netBalances } from "./balances";
+import { directDebts, netBalances, simplifiedPayments } from "./balances";
 import { auth, signIn } from "./google/auth";
 import * as store from "./store";
 import type { ExpenseForm } from "./validation";
-import { describeStanding } from "./you";
+import { defaultPayment, describeStanding } from "./you";
 
 let google: FakeGoogle;
 let group: string;
@@ -322,6 +322,169 @@ describe("the file", () => {
     await store.deleteGroup(group);
     expect(await store.listGroups()).toEqual([]);
     await expect(load()).rejects.toThrow("in the Google Drive trash");
+  });
+});
+
+describe("putting an expense on hold", () => {
+  // Lunch always counts, so a hold that leaks or that hides too much both change the numbers.
+  const lunch = () => dinner({ description: "Lunch", amount: "30", payerId: bo, entries: [ana, bo].map((memberId) => ({ memberId, value: "" })) });
+  const find = async (description: string) => (await load()).expenses.find((e) => e.description === description)!;
+  const about = () => google.tab(group, "About")[0][1];
+  const row = () => google.tab(group, "Expenses")[1];
+
+  /** Every figure the app shows, for one state of the group. */
+  async function figures() {
+    const g = await load();
+    const ids = g.members.map((m) => m.id);
+    const n = netBalances(ids, g.expenses, g.payments);
+    await store.writeBalancesTab(g);
+    const { group: listed, nets: listedNets } = await store.loadStanding({ id: group, name: "Cabin", shared: false });
+    return {
+      nets: n,
+      fewer: simplifiedPayments(n),
+      direct: directDebts(ids, g.expenses, g.payments),
+      form: defaultPayment(n, cy),
+      home: [ana, bo, cy, null].map((you) => describeStanding(listed, listedNets, you).replace(/, not counting.*/, "")),
+      sheet: google.tab(group, "Balances").slice(2).map((r) => [...r]),
+    };
+  }
+
+  beforeEach(async () => {
+    await store.saveExpense(group, dinner(), store.newRow());
+    await store.saveExpense(group, lunch(), store.newRow());
+    google.requests = [];
+  });
+
+  it("changes every figure to what it would be without the expense, and release brings it all back", async () => {
+    await store.savePayment(group, payment("5"), store.newRow()); // payments count whatever is on hold
+    const [before, contentBefore] = [await figures(), row().slice(3, 11)];
+    await store.setHold(group, true, await find("Dinner"));
+    const held = await figures();
+    await store.setHold(group, false, await find("Dinner"));
+    expect(await figures()).toEqual(before);
+    expect(row().slice(3, 11)).toEqual(contentBefore);
+
+    await store.deleteExpense(group, await find("Dinner"));
+    expect(held).toEqual(await figures());
+    expect(held.nets.map((n) => n.cents)).toEqual([-2000, 2000, 0]);
+  });
+
+  it("says in the list of groups and in the Sheet that the numbers aren't complete", async () => {
+    await store.deleteExpense(group, await find("Lunch"));
+    await store.setHold(group, true, await find("Dinner"));
+    const { group: g, nets: n } = await store.loadStanding({ id: group, name: "Cabin", shared: false });
+    expect(describeStanding(g, n, bo)).toBe("Everyone is even, not counting $100.00 on hold");
+    await store.writeBalancesTab(await load());
+    expect(google.tab(group, "Balances")[1][0]).toBe("Not counting 1 expense on hold, $100.00.");
+    await store.setHold(group, false, await find("Dinner"));
+    await store.writeBalancesTab(await load());
+    expect(google.tab(group, "Balances")[1][0]).toBe("");
+  });
+
+  it("leaves an old Sheet as older copies of the app expect until something is held", async () => {
+    await store.saveExpense(group, dinner({ amount: "60" }), await find("Dinner"));
+    expect(about()).toBe(1);
+    expect(google.tab(group, "Expenses").every((r) => r.length === 11)).toBe(true);
+  });
+
+  it("shuts out older copies before the first hold exists, and only once", async () => {
+    google.before = (r) => {
+      // Older copies ignore column L, so a TRUE there must never be seen with schema 1.
+      if (isWrite(r) && JSON.stringify(r.body).includes("true]")) expect(about()).toBe(2);
+    };
+    await store.setHold(group, true, await find("Dinner"));
+    expect(google.tab(group, "Expenses")[0][11]).toBe("On hold");
+    expect([about(), row()[1], row()[11]]).toEqual([2, 2, true]);
+    google.requests = [];
+    await store.setHold(group, true, await find("Lunch"));
+    expect(google.requests.filter(isWrite)).toHaveLength(1);
+    expect((await load()).expenses.every((e) => e.onHold)).toBe(true);
+  });
+
+  it.each([0, 1, 2])("can be tried again when the first hold stops after %i of its three writes", async (done) => {
+    const [opened, before] = [await find("Dinner"), await nets()];
+    let writes = 0;
+    google.fault = (r) => (isWrite(r) && writes++ === done ? "offline" : undefined);
+    await expect(store.setHold(group, true, opened)).rejects.toThrow("Couldn't reach Google");
+    expect(await nets()).toEqual(before); // still readable, and nothing is half held
+    await store.setHold(group, true, opened);
+    expect(await find("Dinner")).toMatchObject({ onHold: true, version: 2 });
+    expect(about()).toBe(2);
+  });
+
+  it("won't turn someone's notes in column L into holds", async () => {
+    google.tab(group, "Expenses")[2][11] = true;
+    const opened = await find("Dinner");
+    await expect(store.setHold(group, true, opened)).rejects.toThrow("Column L");
+    expect(google.requests.filter(isWrite)).toEqual([]);
+  });
+
+  it("stays when the expense is edited, by this app or by a row write from an older copy", async () => {
+    await store.setHold(group, true, await find("Dinner"));
+    await store.saveExpense(group, dinner({ amount: "60" }), await find("Dinner"));
+    expect(await find("Dinner")).toMatchObject({ amountCents: 6000, onHold: true, version: 3 });
+    const old = [...row().slice(0, 11)];
+    old[1] = 4;
+    await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${group}/values/Expenses!A2:K2?valueInputOption=RAW`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${[...google.tokens.keys()].at(-1)}` },
+      body: JSON.stringify({ values: [old] }),
+    });
+    expect(await find("Dinner")).toMatchObject({ onHold: true, version: 4 });
+  });
+
+  it("survives an edit whose write lands just after it", async () => {
+    const opened = await find("Dinner");
+    google.before = (r) => {
+      if (r.method !== "PUT") return;
+      google.before = () => {};
+      google.tab(group, "Expenses")[0][11] = "On hold";
+      google.tab(group, "About")[0][1] = 2;
+      row()[1] = 2;
+      row()[11] = true;
+    };
+    await store.saveExpense(group, dinner({ amount: "60" }), opened);
+    expect(await find("Dinner")).toMatchObject({ amountCents: 6000, onHold: true });
+  });
+
+  it("follows the same conflict rules as an edit", async () => {
+    const opened = await find("Dinner");
+    await store.saveExpense(group, dinner({ amount: "60" }), opened);
+    await expect(store.setHold(group, true, opened)).rejects.toThrow("Someone else changed this");
+
+    const again = await find("Dinner");
+    await store.setHold(group, true, again);
+    await expect(store.saveExpense(group, dinner({ amount: "90" }), again)).rejects.toThrow("Someone else changed this");
+    expect(await find("Dinner")).toMatchObject({ amountCents: 6000, onHold: true });
+
+    const held = await find("Dinner");
+    await store.deleteExpense(group, held);
+    await expect(store.setHold(group, false, held)).rejects.toThrow("Someone else deleted this");
+  });
+
+  it("isn't written twice when Google's answer is lost", async () => {
+    const opened = await find("Dinner");
+    const holds = (r: FakeRequest) => isWrite(r) && decodeURIComponent(r.url).includes("Expenses!A2:L2");
+    google.fault = once(holds, "answer lost");
+    await store.setHold(group, true, opened);
+    await store.setHold(group, true, opened); // pressed again
+    expect(google.requests.filter(holds)).toHaveLength(1);
+    expect(await find("Dinner")).toMatchObject({ onHold: true, version: 2 });
+  });
+
+  it("doesn't hide that an edit was saved when Google's answer to the edit is lost", async () => {
+    await store.setHold(group, true, await find("Dinner"));
+    const opened = await find("Dinner");
+    google.fault = once((r) => r.method === "PUT", "answer lost");
+    await store.saveExpense(group, dinner({ amount: "60" }), opened);
+    await store.saveExpense(group, dinner({ amount: "60" }), opened); // pressed again
+    expect(await find("Dinner")).toMatchObject({ amountCents: 6000, onHold: true, version: 3 });
+  });
+
+  it("still needs its people, so releasing it can't name someone who is gone", async () => {
+    await store.setHold(group, true, await find("Dinner"));
+    const cyRow = (await load()).members.find((m) => m.id === cy)!;
+    await expect(store.removeMember(group, cyRow)).rejects.toThrow("can't be removed");
   });
 });
 

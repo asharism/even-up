@@ -18,7 +18,7 @@ import { today } from "@/lib/dates";
 import { recall, remember } from "@/lib/device";
 import { formatCents, hundredthsToText } from "@/lib/money";
 import { type Person, remaining, shareRest, startSplit } from "@/lib/split-entry";
-import { deleteExpense, type Expense, type Member, newRow, type RowRef, saveExpense } from "@/lib/store";
+import { deleteExpense, type Expense, type Member, newRow, type RowRef, saveExpense, setHold } from "@/lib/store";
 import { type SplitType, validateExpense } from "@/lib/validation";
 import { defaultPayer, payerKey } from "@/lib/you";
 
@@ -66,7 +66,7 @@ function initialPeople(members: Member[], expense?: Expense): Person[] {
 function ExpenseForm({ expense }: Props) {
   const { group, account, change } = useGroup();
   const { you } = useYou();
-  const { close, markEdited } = useFormDialog();
+  const { close, markEdited, edited } = useFormDialog();
   const { members } = group;
   const [fields, setFields] = useState(() => ({
     description: expense?.description ?? "",
@@ -79,7 +79,17 @@ function ExpenseForm({ expense }: Props) {
   // Kept from when the form opened: trying again must save the same row, and a refresh in the
   // meantime must not hide someone else's change.
   const [row] = useState<RowRef>(() => expense ?? newRow());
+  const [onHold] = useState(() => expense?.onHold ?? false);
   const { errors, setErrors, pending, submit, formRef } = useSubmit();
+
+  const toggleHold = () =>
+    submit(
+      () => change(() => setHold(group.id, !onHold, { id: row.id, version: row.version! })),
+      () => {
+        notify(onHold ? "Expense off hold" : "Expense on hold");
+        close();
+      },
+    );
 
   // Errors describe the last attempt, so any change clears them.
   const update = (change: Partial<typeof fields>) => {
@@ -142,7 +152,11 @@ function ExpenseForm({ expense }: Props) {
             {expense && (
               <DeleteDialog
                 title={`Delete ${expense.description}?`}
-                description="Everyone's balance will be worked out again without it."
+                description={
+                  onHold
+                    ? "It is on hold, so the balances stay as they are."
+                    : "Everyone's balance will be worked out again without it."
+                }
                 action={() => change(() => deleteExpense(group.id, { id: row.id, version: row.version! }))}
                 onDeleted={() => {
                   notify("Expense deleted");
@@ -159,6 +173,31 @@ function ExpenseForm({ expense }: Props) {
         )
       }
     >
+      {expense && (onHold || group.canEdit) && (
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            {onHold && <p className="font-medium">On hold</p>}
+            <FieldDescription id="hold-hint">
+              {edited
+                ? "Save or discard your changes before changing the hold."
+                : onHold
+                  ? "Not counted in the balances until you take it off hold."
+                  : "In dispute? A hold keeps it in the list but out of the balances."}
+            </FieldDescription>
+          </div>
+          {group.canEdit && (
+            <Button
+              type="button"
+              variant="outline"
+              aria-describedby="hold-hint"
+              disabled={pending || edited}
+              onClick={toggleHold}
+            >
+              {onHold ? "Take off hold" : "Put on hold"}
+            </Button>
+          )}
+        </div>
+      )}
       <LabelledField id="amount" label="Amount" error={errors.amount}>
         {(control) => (
           <AmountInput

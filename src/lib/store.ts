@@ -17,6 +17,7 @@ import {
   type RawRow,
   READ_RANGES,
   rowRange,
+  START_HOLDS,
   TABS,
 } from "./sheet-format";
 import {
@@ -27,6 +28,7 @@ import {
   validateName,
   validatePayment,
 } from "./validation";
+import { heldNote } from "./you";
 
 export type { BadRow, Expense, Member, Payment } from "./sheet-format";
 export type Group = GroupData & { id: string; name: string; canEdit: boolean; canDelete: boolean; canShare: boolean };
@@ -150,8 +152,10 @@ async function writeRow(
   const current = matches.at(0);
   const content = build(fresh, current?.content ?? []);
   const rowFor = (version: number) => [ref.id, version, deleted, ...content];
+  // Saving an expense leaves its hold alone, so only the cells being written are compared.
   const isSaved = (row: RawRow | undefined, version: number) =>
-    row !== undefined && same([ref.id, row.version, row.deleted, ...row.content], rowFor(version));
+    row !== undefined &&
+    same([ref.id, row.version, row.deleted, ...row.content.slice(0, content.length)], rowFor(version));
 
   // An earlier try can have reached Google even though its answer never came back.
   if (isSaved(current, (ref.version ?? 0) + 1)) return;
@@ -170,8 +174,10 @@ async function writeRow(
   }
 
   try {
-    if (current) await api.writeRange(groupId, rowRange(tab, current.row), [rowFor(base + 1)]);
-    else await api.appendRow(groupId, columns(tab), rowFor(1));
+    if (current) {
+      const row = rowFor(base + 1);
+      await api.writeRange(groupId, rowRange(tab, current.row, row), [row]);
+    } else await api.appendRow(groupId, columns(tab), rowFor(1));
   } catch (error) {
     if (!(error instanceof GoogleError) || error.kind !== "unreachable") throw error;
     // Google may have saved it before the connection failed. Look, and never just send it again.
@@ -231,6 +237,21 @@ export function saveExpense(groupId: string, form: ExpenseForm, ref: RowRef) {
 
 export const deleteExpense = (groupId: string, ref: Required<RowRef>) => deleteRow(groupId, "expenses", ref);
 
+/** What is on hold stays in the list but counts for nothing until it is taken off. */
+export async function setHold(groupId: string, onHold: boolean, ref: Required<RowRef>) {
+  const { holdColumn } = await readData(groupId);
+  if (holdColumn === "in the way") {
+    throw new AppError(
+      "Column L of the Expenses tab in Google Sheets already has something in it. Clear that column there first, then try again.",
+    );
+  }
+  if (holdColumn === "missing") {
+    for (const { range, values } of START_HOLDS) await api.writeRange(groupId, range, values);
+  }
+  // The hold is the last cell of the row as it was just read.
+  await writeRow(groupId, "expenses", ref, (_, current) => [...current.slice(0, -1), onHold]);
+}
+
 export function savePayment(groupId: string, form: PaymentForm, ref: RowRef) {
   return writeRow(groupId, "payments", ref, (fresh) =>
     paymentContent(unwrap(validatePayment(form, ids(fresh))), names(fresh)),
@@ -247,11 +268,14 @@ export async function writeBalancesTab(group: Group, now = new Date()) {
   const nets = new Map(
     netBalances(ids(group), group.expenses, group.payments).map((n) => [n.memberId, n.cents]),
   );
+  const held = heldNote(group.expenses);
+  const leftOut = [
+    group.badRows.length > 0 && `${group.badRows.length} row(s) with problems were left out. Open Even Up for details.`,
+    held && `${held}.`,
+  ];
   const lines: Cell[][] = [
     [`Worked out by Even Up on ${now.toISOString().slice(0, 16).replace("T", " ")} UTC. This may be out of date: it ignores edits made in this file. Open Even Up for current balances.`, "", ""],
-    group.badRows.length > 0
-      ? [`${group.badRows.length} row(s) with problems were left out. Open Even Up for details.`, "", ""]
-      : ["", "", ""],
+    [leftOut.filter(Boolean).join(" "), "", ""],
     ["Person", "Standing", "Amount"],
     ...group.members.map((m) => {
       const cents = nets.get(m.id)!;

@@ -81,6 +81,14 @@ with you as the payer. The answer is kept in this browser, separately for each G
 can be changed under **People**. The Sheet always holds real names. It is a convenience, not proof of
 who added something.
 
+## Put an expense on hold
+
+If you disagree about an expense, open it and press **Put on hold**. It stays in the list, marked **On
+hold**, for everyone in the group, but counts for nothing in the balances or in Settle up. The group says
+how much is on hold. **Take off hold** counts it again in full.
+
+The first time a group uses this, anyone who still has an older copy of Even Up open is asked to reload.
+
 ## Your data
 
 - Make changes in the app, not in the Sheet. The first tab says so, and the other tabs show a warning.

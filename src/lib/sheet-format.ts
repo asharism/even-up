@@ -4,6 +4,11 @@ import { formatCents, MAX_CENTS } from "./money";
 import { type ExpenseData, isRealDate, MAX_SHARES, type PaymentData, type Split, SPLIT_TYPES } from "./validation";
 
 export const SCHEMA_VERSION = 1;
+/**
+ * A group moves to this when an expense is first put on hold. Copies of the app from before holds
+ * know only 1, so they ask for a reload instead of counting what is on hold.
+ */
+const HOLD_SCHEMA = 2;
 
 /** Tab order in the file. The app finds tabs by title, and links to them by ID. */
 export const TABS = {
@@ -43,22 +48,35 @@ export const HEADERS: Record<DataTab, string[]> = {
   ],
 };
 
-const lastColumn = (tab: DataTab) => String.fromCharCode(64 + HEADERS[tab].length);
-export const columns = (tab: DataTab) => `${TABS[tab].title}!A:${lastColumn(tab)}`;
-export const rowRange = (tab: DataTab, row: number) =>
-  `${TABS[tab].title}!A${row}:${lastColumn(tab)}${row}`;
+/** One more column in Expenses, but only once the group uses holds. */
+const HOLD_HEADER = "On hold";
+const HOLD_COLUMN = HEADERS.expenses.length;
+
+const letter = (columnCount: number) => String.fromCharCode(64 + columnCount);
+export const columns = (tab: DataTab) => `${TABS[tab].title}!A:${letter(HEADERS[tab].length)}`;
+export const rowRange = (tab: DataTab, row: number, cells: Cell[]) =>
+  `${TABS[tab].title}!A${row}:${letter(cells.length)}${row}`;
+
+/**
+ * What gets a group ready for its first hold. Written one at a time and in this order, because the
+ * group must stay readable, and older copies must be shut out before a hold exists, wherever it stops.
+ */
+export const START_HOLDS: { range: string; values: Cell[][] }[] = [
+  { range: `${TABS.expenses.title}!${letter(HOLD_COLUMN + 1)}1`, values: [[HOLD_HEADER]] },
+  { range: `${TABS.about.title}!B1`, values: [[HOLD_SCHEMA]] },
+];
 
 /** The order `decodeGroup` expects. */
 export const READ_RANGES = [
   `${TABS.about.title}!A1:B1`,
   columns("members"),
-  columns("expenses"),
+  `${TABS.expenses.title}!A:${letter(HOLD_COLUMN + 1)}`,
   columns("payments"),
 ];
 
 type Stored = { id: string; version: number };
 export type Member = Stored & { name: string };
-export type Expense = Stored & ExpenseData;
+export type Expense = Stored & ExpenseData & { onHold: boolean };
 export type Payment = Stored & PaymentData;
 
 /** A row the app can't trust. It is left out of the lists and the balances. */
@@ -68,6 +86,8 @@ export type BadRow = { tab: string; row: number; reason: string };
 export type RawRow = { row: number; version: Cell; deleted: Cell; content: Cell[] };
 
 export type GroupData = {
+  /** "in the way": no holds yet, and someone typed something where that column would go. */
+  holdColumn: "ready" | "missing" | "in the way";
   /** In the order they joined, which also decides who gets leftover cents. */
   members: Member[];
   /** Newest first. */
@@ -174,21 +194,27 @@ function parseSplits(value: Cell, type: ExpenseData["splitType"], total: number,
   return splits;
 }
 
+function hold(value: Cell): boolean {
+  if (typeof value !== "boolean" && value !== "") throw new BadCell("On hold isn't TRUE or FALSE");
+  return value === true;
+}
+
 /** Checks every row. Anything wrong is reported in `badRows`, never skipped quietly or repaired. */
 export function decodeGroup([about, ...tabs]: Cell[][][]): GroupData {
   const [label, schema] = about[0] ?? [];
   if (label !== "Schema version" || typeof schema !== "number") {
     throw new FormatError("This spreadsheet isn't an Even Up group, or its About tab was changed.");
   }
-  if (schema !== SCHEMA_VERSION) {
+  if (schema !== SCHEMA_VERSION && schema !== HOLD_SCHEMA) {
     throw new FormatError("This group was saved by a different version of Even Up. Reload the page to update.");
   }
+  const holds = schema === HOLD_SCHEMA;
 
   const badRows: BadRow[] = [];
   const rows = { members: new Map(), expenses: new Map(), payments: new Map() } as GroupData["rows"];
 
   function decodeTab<T>(tab: DataTab, values: Cell[][], parse: (content: Cell[]) => T): (Stored & T)[] {
-    const headers = HEADERS[tab];
+    const headers = tab === "expenses" && holds ? [...HEADERS.expenses, HOLD_HEADER] : HEADERS[tab];
     const { title } = TABS[tab];
     if (headers.some((name, i) => values[0]?.[i] !== name)) {
       throw new FormatError(
@@ -198,7 +224,7 @@ export function decodeGroup([about, ...tabs]: Cell[][][]): GroupData {
     const found: { id: string; raw: RawRow }[] = [];
     values.slice(1).forEach((cells, i) => {
       const row = i + 2;
-      if (cells.every((cell) => cell === "")) return; // nothing there
+      if (cells.slice(0, headers.length).every((cell) => cell === "")) return; // nothing there
       const [id, version, deleted, ...content] = headers.map((_, column) => cells[column] ?? "");
       if (typeof id !== "string" || !id) {
         badRows.push({ tab: title, row, reason: "the ID is missing" });
@@ -234,8 +260,8 @@ export function decodeGroup([about, ...tabs]: Cell[][][]): GroupData {
     return id;
   };
 
-  const expenses = decodeTab("expenses", tabs[1], (cells): ExpenseData => {
-    const [day, description, cents, payer, type, splits, readable] = cells;
+  const expenses = decodeTab("expenses", tabs[1], (cells): ExpenseData & { onHold: boolean } => {
+    const [day, description, cents, payer, type, splits, readable, , held = ""] = cells;
     const splitType = SPLIT_TYPES.find((t) => t === type);
     if (!splitType) throw new BadCell("the split type isn't one Even Up knows");
     const amountCents = amount(cents, readable);
@@ -246,6 +272,7 @@ export function decodeGroup([about, ...tabs]: Cell[][][]): GroupData {
       payerId: member(payer, "it was paid by"),
       splitType,
       splits: parseSplits(splits, splitType, amountCents, member),
+      onHold: hold(held),
     };
   });
 
@@ -262,7 +289,20 @@ export function decodeGroup([about, ...tabs]: Cell[][][]): GroupData {
   // Rows are oldest first, so reversing puts the newest first among equal dates.
   const newestFirst = <T extends { date: string }>(list: T[]) =>
     list.reverse().sort((a, b) => b.date.localeCompare(a.date));
-  return { members, expenses: newestFirst(expenses), payments: newestFirst(payments), badRows, rows };
+  const inTheWay =
+    !holds &&
+    tabs[1].some((cells, i) => {
+      const value = cells[HOLD_COLUMN] ?? "";
+      return value !== "" && !(i === 0 && value === HOLD_HEADER); // that heading is an earlier try's
+    });
+  return {
+    members,
+    expenses: newestFirst(expenses),
+    payments: newestFirst(payments),
+    badRows,
+    rows,
+    holdColumn: holds ? "ready" : inTheWay ? "in the way" : "missing",
+  };
 }
 
 // A new spreadsheet

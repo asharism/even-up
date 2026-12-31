@@ -14,7 +14,8 @@ The owner then chose Google Sheets and a static site, so that everyone in a grou
 ## The spreadsheet
 
 One `spreadsheets.create` request makes the whole file, so a group is never half made. Tabs are found
-by name: Read me first (notice only), Members, Expenses, Payments, Balances, About (schema version).
+by name: Read me first (notice only), Members, Expenses, Payments, Balances, About (schema version: 1, or 2 once an expense
+has been on hold).
 
 - Data rows start with `ID`, `Version`, `Deleted`. An expense is one row, with its splits as JSON, so an
   expense and its splits are saved in one write.
@@ -113,6 +114,26 @@ the user opened, then writes one row.
 - A blank payment starts with the settle-up payment that involves you, so if you are owed money someone
   else is the payer. Otherwise it starts from you.
 
+## Expenses on hold
+
+- `netBalances` and `directDebts` skip held expenses themselves, so no screen can forget to.
+- **Column L, "On hold",** exists only once a group has used a hold. TRUE is held; FALSE and blank are not;
+  anything else is a bad row.
+- **The first hold also changes the schema version from 1 to 2.** It writes the heading, then the version,
+  then the row, as three requests: Google doesn't say that several ranges in one request succeed or fail
+  together, and stopping between these three leaves a group that works and can be tried again. Copies of the app from
+  before holds accept only 1, so they ask for a reload rather than count the expense, and can't save or
+  rewrite the Balances tab. Groups that never use a hold stay on 1 and work with either.
+- **Still possible with an older copy left open:** it shows the old numbers until it refreshes or saves. A
+  save it had already begun when the hold landed goes through, but it writes only columns A to K, so the
+  hold stays. It may also write its old numbers to the Balances tab; the next change puts them right.
+- **Going back:** a release of the app from before holds can't open groups that are on 2.
+- Saving an expense never writes column L, so an edit can't undo a hold. Holding writes the whole row, with
+  the same version check, and the same small race, as any other save.
+- If something was typed in column L of an older Sheet, it is ignored, and holding asks to clear it first.
+- Holding acts at once, so it is off while the form has unsaved changes.
+- **Not done:** a reason, who placed the hold and when, holds on payments, and a filter for held expenses.
+
 ## The olive accent
 
 - The colors are the shadcn variables in `globals.css`: `--primary` is the accent, `--ring` a different
@@ -151,3 +172,5 @@ dummy credentials, which shows only that the CSP lets them load.
     that has no Google account, with a work account that blocks sharing, and with someone already added.
 15. As an invited Editor who opened the file through Picker: sharing with a third person works.
 16. Remove someone's access: they can no longer open the group.
+17. Put an expense on hold in a group made before holds: column L gets its heading, About says 2, and the
+    Balances tab leaves the expense out.

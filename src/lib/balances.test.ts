@@ -9,6 +9,7 @@ function expense(payerId: string, amountCents: number, participants: string[]) {
   return {
     payerId,
     amountCents,
+    onHold: false,
     splits: participants.map((memberId, i) => ({ memberId, amountCents: parts[i] })),
   };
 }
@@ -85,6 +86,15 @@ describe("directDebts", () => {
   it("agrees with the net balances: paying every debt settles everyone", () => {
     const nets = netBalances(trip, tripExpenses, tripPayments);
     expect(after(nets, directDebts(trip, tripExpenses, tripPayments))).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe("an expense on hold", () => {
+  it("counts for nothing in either view, while everything else still counts", () => {
+    const lunch = expense(BO, 3000, [ANA, BO]);
+    const held = { ...expense(ANA, 10000, [ANA, BO, CY]), onHold: true };
+    expect(netBalances([ANA, BO, CY], [lunch, held], [])).toEqual(netBalances([ANA, BO, CY], [lunch], []));
+    expect(directDebts([ANA, BO, CY], [lunch, held], [])).toEqual([{ fromId: ANA, toId: BO, amountCents: 1500 }]);
   });
 });
 

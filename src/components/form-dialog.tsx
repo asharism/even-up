@@ -37,6 +37,8 @@ type Controls = {
   /** Closing by accident now asks first. */
   markEdited: () => void;
   setSaving: (saving: boolean) => void;
+  /** The form has unsaved edits. */
+  edited: boolean;
 };
 
 const FormDialogContext = createContext<Controls | null>(null);
@@ -113,8 +115,9 @@ export function FormDialog({
       },
       markEdited: () => setEdited(true),
       setSaving,
+      edited,
     }),
-    [],
+    [edited],
   );
 
   return (

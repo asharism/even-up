@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { recall, remember } from "./device";
-import { defaultPayer, defaultPayment, describeStanding, object, pays, SKIPPED, subject, whoIsYou, yourBalance, youKey } from "./you";
+import { defaultPayer, defaultPayment, describeStanding, heldNote, object, pays, SKIPPED, subject, whoIsYou, yourBalance, youKey } from "./you";
 
 const members = ["ana", "bo", "cy"].map((id) => ({ id, version: 1, name: id[0].toUpperCase() + id.slice(1) }));
 const badMember = { tab: "Members", row: 3, reason: "the name is missing" };
@@ -91,5 +91,20 @@ describe("wording", () => {
     expect(describeStanding(group, nets(300, 200, -500), "cy")).toBe("You owe $5.00");
     expect(describeStanding(group, nets(300, -300, 0), "cy")).toBe("You are even");
     expect(describeStanding(group, nets(300, 200, -500), null)).toBe("To settle: Cy pays Ana $3.00, and 1 more payment");
+  });
+
+  it("says how much is on hold beside any balance, so the number isn't taken as complete", () => {
+    const held = (amountCents: number) => ({ onHold: true, amountCents });
+    const counted = { onHold: false, amountCents: 500 };
+    expect(heldNote([counted])).toBeNull();
+    expect(heldNote([held(4000), counted])).toBe("Not counting 1 expense on hold, $40.00");
+    expect(heldNote([held(4000), counted, held(10000)])).toBe("Not counting 2 expenses on hold, $140.00 in total");
+
+    const group = { members, badRows: [], payments: [], expenses: [held(4000), counted] } as never;
+    const note = ", not counting $40.00 on hold";
+    expect(describeStanding(group, nets(0, 0, 0), "bo")).toBe(`Everyone is even${note}`);
+    expect(describeStanding(group, nets(300, -300, 0), "bo")).toBe(`You owe $3.00${note}`);
+    expect(describeStanding(group, nets(300, -300, 0), "cy")).toBe(`You are even${note}`);
+    expect(describeStanding(group, nets(300, -300, 0), null)).toBe(`To settle: Bo pays Ana $3.00${note}`);
   });
 });

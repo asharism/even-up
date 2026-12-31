@@ -54,18 +54,36 @@ export function yourBalance(cents: number): string {
   return cents < 0 ? `You owe ${formatCents(-cents)}` : `You are owed ${formatCents(cents)}`;
 }
 
+type MaybeHeld = { onHold: boolean; amountCents: number };
+
+function heldTotal(expenses: MaybeHeld[]) {
+  const held = expenses.filter((e) => e.onHold);
+  return { count: held.length, total: formatCents(held.reduce((sum, e) => sum + e.amountCents, 0)) };
+}
+
+/** Goes with any balances, so nobody takes them as complete. Null when nothing is on hold. */
+export function heldNote(expenses: MaybeHeld[]): string | null {
+  const { count, total } = heldTotal(expenses);
+  if (count === 0) return null;
+  return count === 1
+    ? `Not counting 1 expense on hold, ${total}`
+    : `Not counting ${count} expenses on hold, ${total} in total`;
+}
+
 /** One line for the list of groups. */
 export function describeStanding(group: GroupData, nets: Net[], you: string | null): string {
   if (group.badRows.length > 0) return "Some rows need fixing";
   if (group.members.length === 0) return "No people yet";
   if (group.expenses.length + group.payments.length === 0) return "No expenses yet";
+  const { count, total } = heldTotal(group.expenses);
+  const suffix = count === 0 ? "" : `, not counting ${total} on hold`;
   const payments = simplifiedPayments(nets);
-  if (payments.length === 0) return "Everyone is even";
+  if (payments.length === 0) return `Everyone is even${suffix}`;
   const yours = nets.find((n) => n.memberId === you);
-  if (yours) return yourBalance(yours.cents);
+  if (yours) return `${yourBalance(yours.cents)}${suffix}`;
   const people = { names: new Map(group.members.map((m) => [m.id, m.name])), you: null };
   const [{ fromId, toId, amountCents }] = payments;
   const more = payments.length - 1;
   const rest = more === 0 ? "" : `, and ${more} more ${more === 1 ? "payment" : "payments"}`;
-  return `To settle: ${subject(people, fromId)} pays ${object(people, toId)} ${formatCents(amountCents)}${rest}`;
+  return `To settle: ${subject(people, fromId)} pays ${object(people, toId)} ${formatCents(amountCents)}${rest}${suffix}`;
 }

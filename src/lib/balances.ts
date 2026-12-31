@@ -1,6 +1,8 @@
 type ExpenseLike = {
   payerId: string;
   amountCents: number;
+  /** Counts for nothing here, so that no caller has to remember to leave it out. */
+  onHold: boolean;
   splits: { memberId: string; amountCents: number }[];
 };
 type PaymentLike = { fromId: string; toId: string; amountCents: number };
@@ -17,6 +19,7 @@ export function netBalances(
   const net = new Map(memberIds.map((id) => [id, 0]));
   const add = (id: string, cents: number) => net.set(id, net.get(id)! + cents);
   for (const expense of expenses) {
+    if (expense.onHold) continue;
     add(expense.payerId, expense.amountCents);
     for (const split of expense.splits) add(split.memberId, -split.amountCents);
   }
@@ -36,8 +39,10 @@ export function directDebts(
   const owed = new Map<string, number>();
   const add = (from: string, to: string, cents: number) =>
     owed.set(`${from}>${to}`, (owed.get(`${from}>${to}`) ?? 0) + cents);
-  for (const expense of expenses)
+  for (const expense of expenses) {
+    if (expense.onHold) continue;
     for (const split of expense.splits) add(split.memberId, expense.payerId, split.amountCents);
+  }
   for (const payment of payments) add(payment.toId, payment.fromId, payment.amountCents);
 
   const debts: Transfer[] = [];

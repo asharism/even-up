@@ -40,6 +40,12 @@ const error = (status: number, reason: string): Reply => ({
 
 const permissionId = (user: string) => `account-${user.replace(/\W/g, "-")}`;
 
+const colIndex = (letters: string) => {
+  let n = 0;
+  for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n - 1;
+};
+
 export class FakeGoogle {
   files = new Map<string, File>();
   requests: FakeRequest[] = [];
@@ -90,10 +96,18 @@ export class FakeGoogle {
       if (searchParams.get("valueRenderOption") !== "UNFORMATTED_VALUE") throw new Error("Expected raw values");
       const found = searchParams.getAll("ranges").map((range) => this.range(file, range));
       if (found.some((r) => !r)) return error(400, "badRequest"); // unable to parse range
-      return { status: 200, body: { valueRanges: found.map((r) => ({ values: r!.tab.values.slice(r!.from, r!.to).map((row) => row.slice(0, r!.width)) })) } };
+      return {
+        status: 200,
+        body: {
+          valueRanges: found.map((r) => ({
+            values: r!.tab.values.slice(r!.from, r!.to).map((row) => row.slice(r!.startCol, r!.startCol + r!.width)),
+          })),
+        },
+      };
     }
 
     if (!this.canEdit(file, user)) return error(403, "forbidden");
+
     if (searchParams.get("valueInputOption") !== "RAW") throw new Error("Writes must be RAW");
     const { values } = structuredClone(body) as { values: Cell[][] };
     const [, name, append] = /^values\/(.+?)(:append)?$/.exec(action)!;
@@ -103,15 +117,45 @@ export class FakeGoogle {
       if (searchParams.get("insertDataOption") !== "INSERT_ROWS") throw new Error("Appends must insert rows");
       target.tab.values.push(...values);
     } else {
-      values.forEach((row, i) => (target.tab.values[target.from + i] = row));
+      this.overlay(target, values);
     }
     return { status: 200, body: {} };
   }
 
+  private overlay(
+    target: { tab: Tab; from: number; startCol: number },
+    values: Cell[][],
+  ) {
+    values.forEach((row, i) => {
+      const rowIndex = target.from + i;
+      const cells = (target.tab.values[rowIndex] ??= []);
+      while (cells.length < target.startCol) cells.push("");
+      cells.splice(target.startCol, row.length, ...row);
+    });
+  }
+
   private range(file: File, a1: string) {
-    const [, title, from, lastColumn, to] = /^(\w+)!A(\d*):([A-Z])(\d*)$/.exec(a1) ?? [];
+    const single = /^(\w+)!([A-Z]+)(\d+)$/.exec(a1);
+    if (single) {
+      const tab = file.tabs.find((t) => t.title === single[1]);
+      if (!tab) return undefined;
+      const row = Number(single[3]) - 1;
+      const startCol = colIndex(single[2]);
+      return { tab, from: row, to: row + 1, startCol, width: 1 };
+    }
+    const [, title, startLetters, startRow, endLetters, endRow] =
+      /^(\w+)!([A-Z]+)(\d*):([A-Z]+)(\d*)$/.exec(a1) ?? [];
     const tab = file.tabs.find((t) => t.title === title);
-    return tab && { tab, from: from ? Number(from) - 1 : 0, to: to ? Number(to) : undefined, width: lastColumn.charCodeAt(0) - 64 };
+    if (!tab) return undefined;
+    const startCol = colIndex(startLetters);
+    const endCol = colIndex(endLetters);
+    return {
+      tab,
+      from: startRow ? Number(startRow) - 1 : 0,
+      to: endRow ? Number(endRow) : undefined,
+      startCol,
+      width: endCol - startCol + 1,
+    };
   }
 
   private canEdit = (file: File, user: string) => file.owner === user || file.editors.has(user);

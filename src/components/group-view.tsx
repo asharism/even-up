@@ -25,7 +25,7 @@ import { formatDate } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { deleteGroup, type Expense, renameGroup } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { object, pays, type People, subject, yourBalance } from "@/lib/you";
+import { heldNote, object, pays, type People, subject, yourBalance } from "@/lib/you";
 
 const SPLIT_LABELS = {
   equal: "split equally",
@@ -49,6 +49,7 @@ export function GroupView() {
   const isNew = expenses.length + payments.length + group.badRows.length === 0;
   const yours = nets.find((n) => n.memberId === you);
   const settled = nets.every((n) => n.cents === 0);
+  const holds = heldNote(expenses);
 
   const transferList = (transfers: Transfer[]) => (
     <ul className="flex flex-col divide-y">
@@ -128,7 +129,12 @@ export function GroupView() {
             <span className="max-sm:sr-only">Refresh</span>
           </Button>
         </div>
-        {yours && !isNew && <p className="text-lg font-medium tabular-nums">{yourBalance(yours.cents)}</p>}
+        {yours && !isNew && (
+          <div className="flex flex-col gap-0.5">
+            <p className="text-lg font-medium tabular-nums">{yourBalance(yours.cents)}</p>
+            {holds && <p className="text-sm text-muted-foreground">{holds}</p>}
+          </div>
+        )}
       </div>
 
       <SheetAlerts />
@@ -145,6 +151,7 @@ export function GroupView() {
                 <h2>Balances</h2>
               </CardTitle>
               <CardDescription>Where each person stands overall.</CardDescription>
+              {holds && <p className="font-medium">{holds}</p>}
             </CardHeader>
             <CardContent>
               <ul className="flex flex-col divide-y">
@@ -173,7 +180,9 @@ export function GroupView() {
                 <h2>Settle up</h2>
               </CardTitle>
               <CardDescription>
-                {settled ? "Everyone is even. Nothing to pay." : "Payments that bring everyone back to even."}
+                {settled
+                  ? `Everyone is even${holds ? ", apart from what is on hold." : ". Nothing to pay."}`
+                  : `Payments that bring everyone back to even${holds ? ", not counting what is on hold" : ""}.`}
               </CardDescription>
             </CardHeader>
             {!settled && (
@@ -309,7 +318,15 @@ function ExpenseRow({ expense, people }: { expense: Expense; people: People }) {
   return (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-medium break-words">{expense.description}</span>
+        <span className="font-medium break-words">
+          {expense.description}
+          {expense.onHold && (
+            <>
+              {" "}
+              <span className="inline-block rounded-md border bg-muted px-1.5 py-0.5 text-xs">On hold</span>
+            </>
+          )}
+        </span>
         <span className="break-words text-muted-foreground">
           {formatDate(expense.date)} · {subject(people, expense.payerId)} paid
           <span className={expense.splitType === "equal" ? "max-md:hidden" : undefined}>
@@ -322,7 +339,9 @@ function ExpenseRow({ expense, people }: { expense: Expense; people: People }) {
           {expense.splits.map((s) => `${subject(people, s.memberId)} ${formatCents(s.amountCents)}`).join(", ")}
         </span>
       </span>
-      <span className="font-medium tabular-nums">{formatCents(expense.amountCents)}</span>
+      <span className={cn("font-medium tabular-nums", expense.onHold && "text-muted-foreground")}>
+        {formatCents(expense.amountCents)}
+      </span>
       <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
     </>
   );

@@ -54,7 +54,7 @@ describe("rows", () => {
     const group = decode([dinnerRow()], [paymentRow()]);
     expect(group.badRows).toEqual([]);
     expect(group.members).toEqual([{ id: "ana", version: 1, name: "Ana" }, { id: "bo", version: 3, name: "Bo" }]);
-    expect(group.expenses).toEqual([{ id: "e1", version: 2, ...dinner }]);
+    expect(group.expenses).toEqual([{ id: "e1", version: 2, ...dinner, onHold: false }]);
     expect(group.payments).toEqual([{ id: "p1", version: 1, ...payment }]);
   });
 
@@ -124,7 +124,43 @@ describe("files that can't be read at all", () => {
 
   it("refuses other spreadsheets and versions it doesn't know", () => {
     expect(() => decodeGroup([[], [], [], []])).toThrow(/isn't an Even Up group/);
-    expect(() => decodeGroup([[["Schema version", 2]], [], [], []])).toThrow(/different version/);
+    expect(() => decodeGroup([[["Schema version", 3]], [HEADERS.members], [HEADERS.expenses], [HEADERS.payments]])).toThrow(
+      /different version/,
+    );
+  });
+});
+
+describe("the hold column", () => {
+  const HELD = [["Schema version", 2]];
+  const decodeHeld = (row: Cell[], heading: Cell[] = ["On hold"]) =>
+    decodeGroup([HELD, [HEADERS.members, ...memberRows], [[...HEADERS.expenses, ...heading], row], [HEADERS.payments]]);
+
+  it("holds an expense only for TRUE; blank and FALSE both mean it counts", () => {
+    expect(decodeHeld([...dinnerRow(), true]).expenses[0].onHold).toBe(true);
+    expect(decodeHeld([...dinnerRow(), false]).expenses[0].onHold).toBe(false);
+    expect(decodeHeld([...dinnerRow(), ""]).expenses[0].onHold).toBe(false);
+    expect(decodeHeld(dinnerRow()).expenses[0].onHold).toBe(false); // Google leaves out blank cells at the end
+  });
+
+  it("reports anything else instead of guessing whether the money counts", () => {
+    for (const value of ["TRUE", "yes", 1]) {
+      const group = decodeHeld([...dinnerRow(), value]);
+      expect(group.expenses).toEqual([]);
+      expect(group.badRows).toEqual([{ tab: "Expenses", row: 2, reason: "On hold isn't TRUE or FALSE" }]);
+    }
+  });
+
+  it("won't read a group whose hold heading is gone, or every hold would be dropped without a word", () => {
+    expect(() => decodeHeld([...dinnerRow(), true], [])).toThrow(/headings in the Expenses tab were changed/);
+    expect(() => decodeHeld([...dinnerRow(), true], ["Held"])).toThrow(/headings in the Expenses tab were changed/);
+  });
+
+  it("ignores notes typed there in a group without holds, so an old Sheet reads as it always did", () => {
+    const group = decode([[...dinnerRow(), true], [...Array(11).fill(""), "a note"]]);
+    expect(group.expenses).toMatchObject([{ id: "e1", onHold: false }]);
+    expect(group.badRows).toEqual([]);
+    expect(group.holdColumn).toBe("in the way");
+    expect(decode([dinnerRow()]).holdColumn).toBe("missing");
   });
 });
 
