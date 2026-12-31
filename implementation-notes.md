@@ -118,6 +118,18 @@ the user opened, then writes one row.
 - An open page learns about a new role when it is reloaded, refreshed or focused, or when a save fails.
 - Someone switched to Can view can still edit if a Google Group or "anyone with the link" lets them.
 
+## The tour
+
+- The offer is a card in the page, never a dialog that opens by itself. It waits until "Which one is you?"
+  is answered, and isn't shown in a new group that still has to be filled.
+- Taking it or declining it both count as seen, remembered in the browser under `tour`.
+- The steps are plain data in `src/lib/tour.ts`. They describe the app in words and don't point at parts of
+  the page, so the tour works before any group exists and needs no library.
+- Each step moves focus to its title, so a screen reader reads it and Back can't lose focus.
+- The tour and the form dialogs don't animate for people who ask their device for less motion. Menus and
+  the small "Delete?" questions still fade.
+- New features need a step here, and a check that the viewer steps are still true.
+
 ## Who "you" are
 
 - The key is Google's `permissionId` from `about.get` plus the group's ID. It is looked up again after

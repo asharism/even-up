@@ -79,6 +79,11 @@ the people, so they are never in a split, a balance or a payment. Don't add them
 and Can view, or remove them, but not the owner. Editors can do this too, unless the owner turned that
 off in Google Sheets.
 
+## The tour
+
+A short tour is offered once per browser, and the **?** at the top opens it again at any time. Viewers get
+a version that covers only what they can do.
+
 ## Which one is you
 
 Even Up asks once per group which person you are. It then says what you owe, and starts new expenses

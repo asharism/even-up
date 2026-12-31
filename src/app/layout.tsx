@@ -6,6 +6,7 @@ import { ThemeProvider } from "next-themes";
 import { Notice } from "@/components/notice";
 import { SignOutButton } from "@/components/sign-in";
 import { ThemeMenu } from "@/components/theme-menu";
+import { Tour, TourButton } from "@/components/tour";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -41,12 +42,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </Link>
               <div className="flex items-center gap-1">
                 <SignOutButton />
+                <TourButton />
                 <ThemeMenu />
               </div>
             </div>
           </header>
           <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8">{children}</main>
           <Notice />
+          <Tour />
         </ThemeProvider>
       </body>
     </html>

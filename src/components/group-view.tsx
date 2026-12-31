@@ -18,6 +18,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TourOffer, useTourFor } from "@/components/tour";
 import { useGroup } from "@/components/use-group";
 import { useYou } from "@/components/use-you";
 import { directDebts, netBalances, simplifiedPayments, type Transfer } from "@/lib/balances";
@@ -47,6 +48,7 @@ export function GroupView() {
   const nets = netBalances(ids, expenses, payments);
   const hasBadRows = (tab: string) => group.badRows.some((bad) => bad.tab === tab);
   const isNew = expenses.length + payments.length + group.badRows.length === 0;
+  useTourFor(!canEdit);
   const yours = nets.find((n) => n.memberId === you);
   const settled = nets.every((n) => n.cents === 0);
   const holds = heldNote(expenses);
@@ -202,6 +204,8 @@ export function GroupView() {
           </Card>
         </div>
       )}
+
+      {!ask && (!isNew || !canEdit) && <TourOffer />}
 
       {members.length > 0 && (
         <Card>

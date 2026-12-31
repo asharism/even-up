@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { NameDialog } from "@/components/name-dialog";
+import { TourOffer } from "@/components/tour";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -42,29 +43,36 @@ export function HomeView({ groups }: { groups: GroupSummary[] }) {
 
   if (groups.length === 0) {
     return (
-      <Empty className="border">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <UsersIcon />
-          </EmptyMedia>
-          <EmptyTitle>
-            <h1>Start with a group</h1>
-          </EmptyTitle>
-          <EmptyDescription>
-            A group is any set of people who share costs: a household, a trip, a regular dinner. Each
-            one is saved as a Google Sheet in your Drive. To join someone else&apos;s, open the link
-            they sent you.
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>{newGroup}</EmptyContent>
-      </Empty>
+      <>
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <UsersIcon />
+            </EmptyMedia>
+            <EmptyTitle>
+              <h1 tabIndex={-1} className="outline-none">
+                Start with a group
+              </h1>
+            </EmptyTitle>
+            <EmptyDescription>
+              A group is any set of people who share costs: a household, a trip, a regular dinner. Each
+              one is saved as a Google Sheet in your Drive. To join someone else&apos;s, open the link
+              they sent you.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>{newGroup}</EmptyContent>
+        </Empty>
+        <TourOffer />
+      </>
     );
   }
 
   return (
     <>
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Groups</h1>
+        <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">
+          Groups
+        </h1>
         {newGroup}
       </div>
       <ul className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card">
@@ -90,6 +98,7 @@ export function HomeView({ groups }: { groups: GroupSummary[] }) {
           </li>
         ))}
       </ul>
+      <TourOffer />
     </>
   );
 }
