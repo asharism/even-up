@@ -6,7 +6,6 @@ import { DeleteDialog } from "@/components/delete-dialog";
 import { FormError, LabelledField } from "@/components/form-parts";
 import { notify } from "@/components/notice";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,7 +34,7 @@ import { sheetUrl } from "@/lib/store";
 import { tourTarget } from "@/lib/tour";
 import { cn } from "@/lib/utils";
 
-export function ShareCard() {
+export function ShareBody() {
   const { group } = useGroup();
   const sheetLink = (
     <a
@@ -50,39 +49,15 @@ export function ShareCard() {
     </a>
   );
   if (!group.canEdit) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>The group&apos;s Sheet</h2>
-          </CardTitle>
-          <CardDescription>This group is kept in a Google Sheet, which you can look at too.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {sheetLink}
-        </CardContent>
-      </Card>
-    );
+    return <div className="flex flex-col gap-4">{sheetLink}</div>;
   }
   const link = `${window.location.origin}/group?id=${group.id}`;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>Share this group</h2>
-        </CardTitle>
-        <CardDescription>
-          {group.canShare
-            ? "Invite people by email. The link alone doesn't give anyone access."
-            : "Google doesn't let your account invite people to this group. Ask whoever created it. The link works for people who already have access."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        {group.canShare && <Invite link={link} />}
-        <InviteLink link={link} />
-        {sheetLink}
-      </CardContent>
-    </Card>
+    <div className="flex flex-col gap-6">
+      {group.canShare && <Invite link={link} />}
+      <InviteLink link={link} />
+      {sheetLink}
+    </div>
   );
 }
 

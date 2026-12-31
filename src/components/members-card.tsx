@@ -8,7 +8,6 @@ import { FormError, LabelledField } from "@/components/form-parts";
 import { NameDialog } from "@/components/name-dialog";
 import { notify } from "@/components/notice";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useGroup } from "@/components/use-group";
@@ -30,7 +29,17 @@ export function MemberName({ id, people }: { id: string; people: People }) {
   );
 }
 
-export function MembersCard() {
+export function peopleDescription(memberCount: number, canEdit: boolean) {
+  return memberCount === 0
+    ? canEdit
+      ? "Add everyone who shares costs in this group."
+      : "Nobody has been added yet."
+    : canEdit
+      ? "Anyone with an expense or payment has to stay in the group."
+      : "The people who share costs in this group.";
+}
+
+export function PeopleBody() {
   const { group, account, change } = useGroup();
   const { id: groupId, members, canEdit } = group;
   const { ask, people } = useYou();
@@ -40,22 +49,7 @@ export function MembersCard() {
   const { errors, pending, submit, formRef } = useSubmit();
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>People</h2>
-        </CardTitle>
-        <CardDescription>
-          {members.length === 0
-            ? canEdit
-              ? "Add everyone who shares costs in this group."
-              : "Nobody has been added yet."
-            : canEdit
-              ? "Anyone with an expense or payment has to stay in the group."
-              : "The people who share costs in this group."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
         {members.length > 0 && (
           <ul className="flex flex-col divide-y">
             {members.map((member) => (
@@ -128,7 +122,6 @@ export function MembersCard() {
           </form>
         )}
         <FormError errors={errors} />
-      </CardContent>
-    </Card>
+    </div>
   );
 }

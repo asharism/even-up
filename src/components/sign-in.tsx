@@ -2,6 +2,7 @@
 
 import { LogInIcon, SettingsIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { AppFrame } from "@/components/app-frame";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,7 +15,7 @@ import {
 } from "@/components/ui/empty";
 import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { auth, type AuthStatus, loadSignIn, signIn, signOut } from "@/lib/google/auth";
+import { auth, type AuthStatus, loadSignIn, signIn } from "@/lib/google/auth";
 import { recall, remember } from "@/lib/device";
 import { config, missingConfig } from "@/lib/google/config";
 
@@ -65,16 +66,20 @@ export function SignInButton({ children }: { children: ReactNode }) {
   );
 }
 
-export function SignOutButton() {
-  if (useAuthStatus() === "signed-out") return null;
+const noChanges = () => () => {};
+
+export function SetupAlert() {
+  if (missingConfig.length === 0) return null;
   return (
-    <Button variant="ghost" onClick={signOut}>
-      Sign out
-    </Button>
+    <Alert>
+      <SettingsIcon />
+      <AlertTitle>Opening shared groups isn&apos;t set up yet</AlertTitle>
+      <AlertDescription>
+        Your own groups work. Invite links need {missingConfig.join(" and ")}. See the README.
+      </AlertDescription>
+    </Alert>
   );
 }
-
-const noChanges = () => () => {};
 
 /** Shows its children once someone has signed in, and keeps them when the session expires. */
 export function RequireSignIn({ forGroup, children }: { forGroup?: boolean; children: ReactNode }) {
@@ -82,64 +87,55 @@ export function RequireSignIn({ forGroup, children }: { forGroup?: boolean; chil
   const returning = useSyncExternalStore(noChanges, () => recall("returning") !== null, () => false);
   if (!config.clientId) {
     return (
-      <Empty className="border">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <SettingsIcon />
-          </EmptyMedia>
-          <EmptyTitle>
-            <h1>Even Up isn&apos;t set up yet</h1>
-          </EmptyTitle>
-          <EmptyDescription>
-            Whoever runs this site needs to add these settings and build it again. The README explains
-            where to find each one.
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <ul className="flex flex-col gap-1 font-mono text-xs break-all">
-            {missingConfig.map((name) => (
-              <li key={name}>{name}</li>
-            ))}
-          </ul>
-        </EmptyContent>
-      </Empty>
+      <AppFrame back={forGroup} showGroups={false}>
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <SettingsIcon />
+            </EmptyMedia>
+            <EmptyTitle>
+              <h1>Even Up isn&apos;t set up yet</h1>
+            </EmptyTitle>
+            <EmptyDescription>
+              Whoever runs this site needs to add these settings and build it again. The README explains where to find
+              each one.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <ul className="flex flex-col gap-1 font-mono text-xs break-all">
+              {missingConfig.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </EmptyContent>
+        </Empty>
+      </AppFrame>
     );
   }
   if (status !== "signed-out") {
-    return (
-      <>
-        {missingConfig.length > 0 && (
-          <Alert>
-            <SettingsIcon />
-            <AlertTitle>Opening shared groups isn&apos;t set up yet</AlertTitle>
-            <AlertDescription>
-              Your own groups work. Invite links need {missingConfig.join(" and ")}. See the README.
-            </AlertDescription>
-          </Alert>
-        )}
-        {children}
-      </>
-    );
+    return <>{children}</>;
   }
   return (
-    <Empty className="border">
-      <EmptyHeader>
-        <EmptyTitle>
-          <h1>
-            {forGroup ? "Sign in to open this group" : returning ? "Welcome back" : "Split shared costs, stay even"}
-          </h1>
-        </EmptyTitle>
-        <EmptyDescription>
-          {returning
-            ? "For your safety, Even Up forgets your Google sign-in when the page closes or reloads. Your groups are safe in Google Drive."
-            : forGroup
-              ? "Even Up splits shared costs, and keeps this group in a Google Sheet. Use the Google account it was shared with. Even Up can't see the rest of your Drive."
-              : "Even Up keeps each group in a Google Sheet that you own and share. It can open only the files it made or that you choose for it, not the rest of your Drive."}
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <SignInButton>Sign in with Google</SignInButton>
-      </EmptyContent>
-    </Empty>
+    <AppFrame back={forGroup} showGroups={false}>
+      <Empty className="border">
+        <EmptyHeader>
+          <EmptyTitle>
+            <h1>
+              {forGroup ? "Sign in to open this group" : returning ? "Welcome back" : "Split shared costs, stay even"}
+            </h1>
+          </EmptyTitle>
+          <EmptyDescription>
+            {returning
+              ? "For your safety, Even Up forgets your Google sign-in when the page closes or reloads. Your groups are safe in Google Drive."
+              : forGroup
+                ? "Even Up splits shared costs, and keeps this group in a Google Sheet. Use the Google account it was shared with. Even Up can't see the rest of your Drive."
+                : "Even Up keeps each group in a Google Sheet that you own and share. It can open only the files it made or that you choose for it, not the rest of your Drive."}
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <SignInButton>Sign in with Google</SignInButton>
+        </EmptyContent>
+      </Empty>
+    </AppFrame>
   );
 }

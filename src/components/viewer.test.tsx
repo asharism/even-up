@@ -3,14 +3,18 @@ import { describe, expect, it, vi } from "vitest";
 import { ExpenseBody } from "@/components/expense-dialog";
 import { GroupView } from "@/components/group-view";
 import { HomeView } from "@/components/home-view";
+import { PeopleBody } from "@/components/members-card";
+import { ShareBody } from "@/components/share-card";
+import { GroupsContext } from "@/components/use-groups";
 import { GroupContext } from "@/components/use-group";
 import type { Group } from "@/lib/store";
 import { type Place, presentSteps, type TargetId, tourSteps } from "@/lib/tour";
 
-vi.stubGlobal("window", { location: { origin: "https://even-up.example" } });
+vi.stubGlobal("window", { location: { origin: "https://even-up.example", href: "https://even-up.example/group?id=sheet-1" } });
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {} }),
+  useSearchParams: () => new URLSearchParams("id=sheet-1"),
 }));
 
 vi.mock("next/link", () => ({
@@ -20,6 +24,8 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
+
+const groupsValue = { data: [], error: null, loading: false, reload: async () => [] };
 
 const memberIds = { ana: "ana-id", bo: "bo-id" };
 
@@ -79,19 +85,21 @@ const groupBase = {
 
 function render(group: Group, ui = <GroupView />) {
   return renderToStaticMarkup(
-    <GroupContext
-      value={{
-        group,
-        account: "account-ana",
-        change: async () => {},
-        refresh: async () => {},
-        refreshing: false,
-        refreshError: null,
-        balancesTabFailed: false,
-      }}
-    >
-      {ui}
-    </GroupContext>,
+    <GroupsContext value={groupsValue}>
+      <GroupContext
+        value={{
+          group,
+          account: "account-ana",
+          change: async () => {},
+          refresh: async () => {},
+          refreshing: false,
+          refreshError: null,
+          balancesTabFailed: false,
+        }}
+      >
+        {ui}
+      </GroupContext>
+    </GroupsContext>,
   );
 }
 
@@ -121,15 +129,50 @@ describe("what a viewer sees in a group", () => {
     const html = render(viewer);
     expect(html).toContain("View only");
     expect(html).not.toContain("Which one is you?");
+    const wrap = (node: React.ReactNode) =>
+      renderToStaticMarkup(
+        <GroupContext
+          value={{
+            group: viewer,
+            account: "account-ana",
+            change: async () => {},
+            refresh: async () => {},
+            refreshing: false,
+            refreshError: null,
+            balancesTabFailed: false,
+          }}
+        >
+          {node}
+        </GroupContext>,
+      );
+    expect(wrap(<ShareBody />)).toContain("Open in Google Sheets");
+    expect(wrap(<PeopleBody />)).not.toContain("Add a person");
     // Everything a viewer can press. Anything else here needs a reason why Google wouldn't refuse it.
     expect(controls(html)).toEqual([
-      expect.stringMatching(/^button:Dinner/),
+      "button:Account and theme",
+      "button:Account and theme",
+      "button:DinnerAna paidDec 28, 2026Mon28$50.00",
       "button:Fewer payments",
+      "button:People",
+      "button:People",
+      "button:People",
       "button:Refresh",
-      expect.stringMatching(/^button:Tickets.*On hold/),
+      "button:Sheet",
+      "button:Sheet",
+      "button:Sheet",
+      "button:Show all 1 payments",
+      "button:Take the tour",
+      "button:Take the tour",
+      "button:TicketsOn holdBo paidDec 29, 2026Tue29$80.00",
       "button:Who owes whom",
-      "link:All groups",
-      "link:Open in Google Sheets",
+      "link:",
+      "link:",
+      "link:Balances",
+      "link:Balances",
+      "link:Even Up",
+      "link:Expenses",
+      "link:Expenses",
+      "link:Groups",
     ]);
   });
 
@@ -137,7 +180,23 @@ describe("what a viewer sees in a group", () => {
     const html = render(editor);
     expect(html).toContain("Add expense");
     expect(html).toContain("Record payment");
-    expect(html).toContain("Share and email them");
+    expect(
+      renderToStaticMarkup(
+        <GroupContext
+          value={{
+            group: editor,
+            account: "account-ana",
+            change: async () => {},
+            refresh: async () => {},
+            refreshing: false,
+            refreshError: null,
+            balancesTabFailed: false,
+          }}
+        >
+          <ShareBody />
+        </GroupContext>,
+      ),
+    ).toContain("Share and email them");
   });
 });
 
@@ -148,7 +207,7 @@ describe("a row in the lists", () => {
     const html = render({ ...groupBase, canEdit });
     vi.useRealTimers();
     expect(controls(html).find((c) => c.startsWith("button:Tickets"))).toBe(
-      "button:Tickets On holdBo paidDec 29, 2026Dec29$80.00",
+      "button:TicketsOn holdBo paidDec 29, 2026Tue29$80.00",
     );
     expect(html.replace(/<[^>]+>/g, "")).toContain("Bo paid AnaDec 30, 2026Dec30$10.00");
   });
@@ -204,4 +263,5 @@ describe("what the tour points at", () => {
     );
     expect(stepsOn(render({ ...people, canEdit: false }), group(false, true))).toEqual(["viewer", "balances", "sheet"]);
   });
+});
 });
