@@ -140,6 +140,19 @@ describe("what a viewer sees in a group", () => {
   });
 });
 
+describe("a row in the lists", () => {
+  // Shares and the split are only on the opened expense, or the row grows a third line again.
+  it.each([["an editor", true], ["a viewer", false]])("has two lines and the full date for %s", (_, canEdit) => {
+    vi.setSystemTime("2026-12-31T12:00:00");
+    const html = render({ ...groupBase, canEdit });
+    vi.useRealTimers();
+    expect(controls(html).find((c) => c.startsWith("button:Tickets"))).toBe(
+      "button:Tickets On holdBo paidDec 29, 2026Dec29$80.00",
+    );
+    expect(html.replace(/<[^>]+>/g, "")).toContain("Bo paid AnaDec 30, 2026Dec30$10.00");
+  });
+});
+
 describe("an expense a viewer opens", () => {
   it("is text with everyone's share, not a form", () => {
     const html = render({ ...groupBase, canEdit: false }, <ExpenseBody expense={groupBase.expenses[1]} />);

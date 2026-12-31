@@ -88,6 +88,14 @@ the user opened, then writes one row.
   refreshing while it shows.
 - **Not done:** undo for deletes, because saving refuses deleted rows on purpose.
 
+## Rows in the lists
+
+- An expense row is two lines at every width: description, then who paid. Both shorten with an ellipsis.
+  Shares moved to the opened expense, which viewers can open too.
+- The date is a block at the left, so the list can be scanned by day. The year appears above the day only
+  when it isn't this year. A screen reader hears the full date, after the description.
+- Payments use the same block. Their names still wrap, because a viewer can't open a payment to read them.
+
 ## Sharing from the app
 
 - `drive.file` is enough: Google's API description (revision 20261215) lists it for

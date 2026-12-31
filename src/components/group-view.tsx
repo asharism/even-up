@@ -22,18 +22,11 @@ import { TourOffer, useTourFor } from "@/components/tour";
 import { useGroup } from "@/components/use-group";
 import { useYou } from "@/components/use-you";
 import { directDebts, netBalances, simplifiedPayments, type Transfer } from "@/lib/balances";
-import { formatDate } from "@/lib/dates";
+import { dateParts, formatDate, today } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { deleteGroup, type Expense, type Payment, renameGroup } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { heldNote, object, pays, type People, subject, yourBalance } from "@/lib/you";
-
-const SPLIT_LABELS = {
-  equal: "split equally",
-  exact: "split by amounts",
-  percent: "split by percent",
-  shares: "split by shares",
-};
 
 /** Long lists start short, so that People and Share stay within reach. */
 const FIRST_ROWS = 10;
@@ -288,7 +281,7 @@ export function GroupView() {
                     {canEdit ? (
                       <PaymentDialog payment={payment} trigger={<button type="button" className={ROW} />}>
                         <PaymentRow payment={payment} people={people} />
-                        <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                       </PaymentDialog>
                     ) : (
                       <div className="flex items-center gap-3 py-2.5">
@@ -321,50 +314,53 @@ export function GroupView() {
 const ROW =
   "-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring";
 
+/** Scanned down the left side. Written after the text, so that is what a screen reader starts with. */
+function DateBlock({ date }: { date: string }) {
+  const { month, day, year } = dateParts(date, today());
+  return (
+    <span className="order-first w-15 shrink-0 text-center">
+      <span className="sr-only">{formatDate(date)}</span>
+      <span aria-hidden="true" className="flex flex-col whitespace-nowrap">
+        <span className="text-xs font-medium text-muted-foreground">{year ? `${month} ${year}` : month}</span>
+        <span className="text-xl leading-6 font-semibold tabular-nums">{day}</span>
+      </span>
+    </span>
+  );
+}
+
 function PaymentRow({ payment, people }: { payment: Payment; people: People }) {
   return (
     <>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-medium break-words">
-          {subject(people, payment.fromId)} paid {object(people, payment.toId)}
-        </span>
-        <span className="text-muted-foreground">{formatDate(payment.date)}</span>
+      <span className="min-w-0 flex-1 font-medium break-words">
+        {subject(people, payment.fromId)} paid {object(people, payment.toId)}
       </span>
+      <DateBlock date={payment.date} />
       <span className="font-medium tabular-nums">{formatCents(payment.amountCents)}</span>
     </>
   );
 }
 
+/** Two lines at every width. Opening it shows the full text and everyone's share. */
 function ExpenseRow({ expense, people }: { expense: Expense; people: People }) {
-  const equalForAll = expense.splitType === "equal" && expense.splits.length === people.names.size;
   return (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-medium break-words">
-          {expense.description}
+        <span className="flex items-center gap-2">
+          <span className="truncate font-medium">{expense.description}</span>{" "}
           {expense.onHold && (
-            <>
-              {" "}
-              <span className="inline-block rounded-md border bg-muted px-1.5 py-0.5 text-xs">On hold</span>
-            </>
+            <span className="shrink-0 rounded-md border bg-muted px-1.5 text-xs font-medium">On hold</span>
           )}
         </span>
-        <span className="break-words text-muted-foreground">
-          {formatDate(expense.date)} · {subject(people, expense.payerId)} paid
-          <span className={expense.splitType === "equal" ? "max-md:hidden" : undefined}>
-            {" "}
-            · {SPLIT_LABELS[expense.splitType]}
-          </span>
-        </span>
-        {/* On a phone, only splits that aren't the usual one are worth the extra lines. */}
-        <span className={cn("break-words text-muted-foreground tabular-nums", equalForAll && "max-md:hidden")}>
-          {expense.splits.map((s) => `${subject(people, s.memberId)} ${formatCents(s.amountCents)}`).join(", ")}
+        <span className="flex text-muted-foreground">
+          <span className="truncate">{subject(people, expense.payerId)}</span>
+          <span className="whitespace-pre"> paid</span>
         </span>
       </span>
+      <DateBlock date={expense.date} />
       <span className={cn("font-medium tabular-nums", expense.onHold && "text-muted-foreground")}>
         {formatCents(expense.amountCents)}
       </span>
-      <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+      <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
     </>
   );
 }
