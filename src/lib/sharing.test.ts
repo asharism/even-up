@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeGoogle, type Fault, type FakeRequest } from "../../test/fake-google";
 import { auth, signIn } from "./google/auth";
 import { getAccountId } from "./google/api";
-import { listAccess, removeAccess, shareGroup } from "./sharing";
+import { changeRole, listAccess, removeAccess, shareGroup } from "./sharing";
 import { createGroup, loadGroup } from "./store";
 
 let google: FakeGoogle;
@@ -36,15 +36,21 @@ beforeEach(async () => {
   google.requests = [];
 });
 
-const share = (email = BO) => shareGroup({ id, name: "Cabin" }, email, LINK);
+const share = (email = BO, role: "writer" | "reader" = "writer") =>
+  shareGroup({ id, name: "Cabin" }, email, LINK, role);
 const isCreate = (r: FakeRequest) => r.method === "POST";
+const isPatch = (r: FakeRequest) => r.method === "PATCH";
 const creates = () => google.requests.filter(isCreate).length;
 const editors = () => [...google.files.get(id)!.editors];
+const viewers = () => [...google.files.get(id)!.viewers];
 /** Fails the share itself; with `shared`, Google adds the person anyway. */
-function failShare(fault: Fault, shared = false) {
+function failShare(fault: Fault, shared = false, asReader = false) {
   google.fault = (r) => {
     if (!isCreate(r)) return undefined;
-    if (shared) google.files.get(id)!.editors.add(BO);
+    if (shared) {
+      if (asReader) google.files.get(id)!.viewers.add(BO);
+      else google.files.get(id)!.editors.add(BO);
+    }
     return fault;
   };
 }
@@ -78,6 +84,25 @@ describe("inviting someone", () => {
     expect(editors()).toEqual([BO]);
     expect(google.emails).toEqual([]);
   });
+
+  it("adds a viewer, and Google's email explains they can only look", async () => {
+    expect(await share(BO, "reader")).toBe("emailed");
+    expect(viewers()).toEqual([BO]);
+    expect(google.emails[0]?.message).toMatch(/look at its expenses, payments and balances, but not change them/);
+  });
+
+  it("changes nothing when someone who can edit is invited as a viewer", async () => {
+    google.files.get(id)!.editors.add(BO);
+    expect(await share(BO, "reader")).toBe("already");
+    expect(creates()).toBe(0);
+    expect(editors()).toEqual([BO]);
+  });
+
+  it("sends nothing when someone who can only look is invited as a viewer again", async () => {
+    google.files.get(id)!.viewers.add(BO);
+    expect(await share(BO, "reader")).toBe("already");
+    expect(creates()).toBe(0);
+  });
 });
 
 describe("when sharing goes wrong", () => {
@@ -90,6 +115,12 @@ describe("when sharing goes wrong", () => {
   it("notices that only Google's email failed", async () => {
     failShare(refusal(400, "invalidSharingRequest"), true);
     expect(await share()).toBe("unsure");
+  });
+
+  it("counts a viewer added although Google reported an error as unsure", async () => {
+    failShare(refusal(400, "invalidSharingRequest"), true, true);
+    expect(await share(BO, "reader")).toBe("unsure");
+    expect(viewers()).toEqual([BO]);
   });
 
   it.each([
@@ -126,12 +157,59 @@ describe("when sharing goes wrong", () => {
   });
 });
 
+describe("changing access", () => {
+  it("turns a viewer into an editor, and an editor into a viewer", async () => {
+    google.files.get(id)!.viewers.add(BO);
+    const boView = (await listAccess(id)).find((a) => a.email === BO)!;
+    expect(boView).toMatchObject({ access: "view" });
+    await changeRole(id, boView.id, "writer");
+    expect(editors()).toEqual([BO]);
+    const boEdit = (await listAccess(id)).find((a) => a.email === BO)!;
+    await changeRole(id, boEdit.id, "reader");
+    expect(viewers()).toEqual([BO]);
+  });
+
+  it("checks whether a role change worked when the answer was lost", async () => {
+    await share();
+    const [, bo] = await listAccess(id);
+    google.fault = (r) => (isPatch(r) ? "answer lost" : undefined);
+    await changeRole(id, bo.id, "reader");
+    expect(viewers()).toEqual([BO]);
+  });
+
+  it("says so when it can't tell whether it worked, or they are gone", async () => {
+    await share();
+    const [, bo] = await listAccess(id);
+    google.fault = () => "offline";
+    await expect(changeRole(id, bo.id, "reader")).rejects.toThrow("Couldn't confirm");
+    google.fault = () => undefined;
+    google.files.get(id)!.editors.clear();
+    await expect(changeRole(id, bo.id, "reader")).rejects.toThrow("no longer have access");
+  });
+
+  it("says so when Google refuses to change access", async () => {
+    await share();
+    const [, bo] = await listAccess(id);
+    google.fault = (r) => (isPatch(r) ? refusal(403, "insufficientFilePermissions") : undefined);
+    await expect(changeRole(id, bo.id, "reader")).rejects.toThrow("use Share there");
+  });
+});
+
+describe("sharing to view", () => {
+  // Viewers live in Drive's access list only. A row for them would put them in every split.
+  it("never touches the Sheet, so a viewer doesn't become one of the people", async () => {
+    await share(BO, "reader");
+    expect(google.requests.filter((r) => r.url.startsWith("https://sheets."))).toEqual([]);
+    expect((await loadGroup(id)).members).toEqual([]);
+  });
+});
+
 describe("who has access", () => {
   it("never offers to remove the owner", async () => {
     await share();
     expect(await listAccess(id)).toMatchObject([
-      { role: "Owner", removable: false },
-      { role: "Can edit", email: BO, removable: true },
+      { role: "Owner", removable: false, access: null },
+      { role: "Can edit", email: BO, removable: true, access: "edit" },
     ]);
   });
 

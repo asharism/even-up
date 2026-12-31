@@ -15,7 +15,9 @@ export const payerKey = (account: string | null, groupId: string) => `payer:${ac
 export function whoIsYou(
   answer: string | null,
   { members, badRows }: Pick<GroupData, "members" | "badRows">,
+  editable = true,
 ): { you: string | null; ask: boolean } {
+  if (!editable) return { you: null, ask: false };
   if (answer === SKIPPED) return { you: null, ask: false };
   if (members.some((m) => m.id === answer)) return { you: answer, ask: false };
   // A row that can't be read right now may be the one chosen, so wait until it is fixed.

@@ -102,6 +102,22 @@ the user opened, then writes one row.
   The app never creates it. It also doesn't offer to remove your own access.
 - Sharing doesn't go through `change()`, because nothing in the Sheet's tabs changes.
 
+## Viewers
+
+- A viewer is Google's `reader` on the file and nothing else. There is no list of viewers in the Sheet, so
+  no format change, and older Sheets work as they are.
+- What someone may do comes from Drive's `capabilities` each time the group loads, never from the device.
+  `whoIsYou` ignores an answer saved while they could still edit.
+- Inviting an editor as a viewer changes nothing. Lowering access takes the switch under Who has access,
+  so a mistyped invitation can't do it.
+- The switch reads the list again after an error, like removing does, because Google may have made the
+  change anyway. It isn't offered for the owner, for your own row, or while it isn't known which row is yours.
+- Opening a group never writes. `change()` refuses when the loaded group is view-only, and when Google
+  refuses a save it reloads the group. If access was lowered meanwhile, the open form closes and a notice
+  says nothing was saved. That loses what was typed, but it could no longer be saved.
+- An open page learns about a new role when it is reloaded, refreshed or focused, or when a save fails.
+- Someone switched to Can view can still edit if a Google Group or "anyone with the link" lets them.
+
 ## Who "you" are
 
 - The key is Google's `permissionId` from `about.get` plus the group's ID. It is looked up again after
@@ -158,7 +174,8 @@ dummy credentials, which shows only that the CSP lets them load.
 4. As a second person with Editor access: open the invite link, choose the file in Picker (it should be
    the only one listed), save an expense, and see the group in the list after signing in again.
 5. As that person before sharing: Picker is empty and the page's advice makes sense.
-6. As a Viewer: the read-only notice appears and saving is refused politely.
+6. As a Viewer: choose the file in Picker, see everything with "View only" and no editing controls.
+   Switch them to Can edit and back while their page is open, and refresh it.
 7. Only Even Up files appear in the list of groups.
 8. Two people edit the same expense: the second is refused. Two people add at once: both rows survive.
 9. Leave the page open for over an hour with a form half filled, then sign in again and save.

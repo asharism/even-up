@@ -29,6 +29,12 @@ describe("which person is you", () => {
     expect(whoIsYou("dev", { members, badRows: [badMember] })).toEqual({ you: null, ask: false });
   });
 
+  it("treats someone who can only view as nobody, and never asks, even with a remembered answer", () => {
+    expect(whoIsYou(null, { members, badRows: [] }, false)).toEqual({ you: null, ask: false });
+    expect(whoIsYou("bo", { members, badRows: [] }, false)).toEqual({ you: null, ask: false });
+    expect(whoIsYou(SKIPPED, { members, badRows: [] }, false)).toEqual({ you: null, ask: false });
+  });
+
   it("keeps groups and accounts apart, so two people sharing a device don't mix", () => {
     const keys = [youKey("a1", "g1"), youKey("a2", "g1"), youKey("a1", "g2")];
     expect(new Set(keys).size).toBe(3);

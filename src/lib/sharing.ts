@@ -2,6 +2,8 @@
 import { AppError, GoogleError, InputError } from "./errors";
 import * as api from "./google/api";
 
+export type Role = "writer" | "reader";
+
 export type Access = {
   id: string;
   /** A name or address; for access that isn't one person's, what it covers. */
@@ -10,9 +12,18 @@ export type Access = {
   role: string;
   /** The owner always keeps access, and access that isn't one address's is managed in Google Sheets. */
   removable: boolean;
+  /** Null when it can't be switched here: the owner, and access that isn't one address's. */
+  access: "edit" | "view" | null;
 };
 
 const ROLES: Record<string, string> = { owner: "Owner", writer: "Can edit", commenter: "Can view", reader: "Can view" };
+
+function accessFor(role: string, personal: boolean): Access["access"] {
+  if (!personal) return null;
+  if (role === "writer") return "edit";
+  if (role === "reader" || role === "commenter") return "view";
+  return null;
+}
 
 export async function listAccess(groupId: string): Promise<Access[]> {
   const permissions = (await api.listPermissions(groupId)).filter((p) => !p.deleted);
@@ -24,13 +35,14 @@ export async function listAccess(groupId: string): Promise<Access[]> {
       email: p.emailAddress,
       role: ROLES[p.role] ?? "Has access",
       removable: personal && p.role !== "owner",
+      access: accessFor(p.role, personal),
     };
   });
 }
 
 /**
  * - emailed: Google accepted the invitation and sends the email.
- * - already: they could already edit, so nothing was sent.
+ * - already: they could already do what was asked, so nothing was sent.
  * - upgraded: they could only look before. Google doesn't email about that.
  * - unsure: they have access, but Google reported a problem, so the email may not have gone out.
  */
@@ -45,11 +57,14 @@ function mailbox(email: string): string {
 
 const canEdit = (p: api.Permission) => p.role !== "reader" && p.role !== "commenter";
 
-/** Shares the Sheet as an editor. Always looks at who has access first, so nobody is emailed twice. */
+const hasRole = (p: api.Permission, role: Role) => (role === "writer" ? canEdit(p) : !canEdit(p));
+
+/** Shares the Sheet. Always looks at who has access first, so nobody is emailed twice. */
 export async function shareGroup(
   group: { id: string; name: string },
   emailText: string,
   link: string,
+  role: Role,
 ): Promise<ShareResult> {
   const email = emailText.trim();
   if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) {
@@ -60,16 +75,22 @@ export async function shareGroup(
     list.find((p) => !p.deleted && p.emailAddress && mailbox(p.emailAddress) === mailbox(email));
 
   const existing = theirs(before);
-  if (existing && canEdit(existing)) return "already";
+  // An invitation never lowers what someone can already do.
+  if (existing && (canEdit(existing) || role === "reader")) return "already";
+  const invitation =
+    role === "reader"
+      ? `See "${group.name}" on Even Up. You can look at its expenses, payments and balances, but not change them.`
+      : `Join "${group.name}" on Even Up to split shared costs.`;
   try {
     if (existing) {
-      await api.makeEditor(group.id, existing.id);
+      await api.setRole(group.id, existing.id, role);
       return "upgraded";
     }
     await api.shareWithEmail(
       group.id,
       email,
-      `Join "${group.name}" on Even Up to split shared costs. Open it with this link, not the Sheet itself:\n${link}\n\nThe first time, sign in with this email address and choose the group's file.`,
+      `${invitation} Open it with this link, not the Sheet itself:\n${link}\n\nThe first time, sign in with this email address and choose the group's file.`,
+      role,
     );
     return "emailed";
   } catch (error) {
@@ -82,7 +103,7 @@ export async function shareGroup(
     }
     // Google may write the address differently from what was typed, so also look for anyone new.
     const added = theirs(after) ?? after.find((p) => p.type === "user" && !before.some((b) => b.id === p.id));
-    if (added && canEdit(added)) return existing ? "upgraded" : "unsure";
+    if (added && hasRole(added, role)) return existing ? "upgraded" : "unsure";
     throw explain(error);
   }
 }
@@ -97,6 +118,26 @@ function explain(error: GoogleError): AppError {
     );
   }
   return error;
+}
+
+/** Lets someone who only looks make changes, or the other way round. */
+export async function changeRole(groupId: string, permissionId: string, role: Role) {
+  try {
+    await api.setRole(groupId, permissionId, role);
+  } catch (error) {
+    if (!(error instanceof GoogleError) || error.kind === "signed-out") throw error;
+    const permissions = await api.listPermissions(groupId).catch(() => null);
+    const entry = permissions?.find((p) => p.id === permissionId);
+    if (entry && hasRole(entry, role)) return;
+    if (permissions && !entry) throw new AppError("They no longer have access. Invite them again.");
+    if (!permissions && error.kind === "unreachable") {
+      throw new AppError("Couldn't confirm whether their access was changed. Try again, or check who has access.");
+    }
+    if (error.kind === "forbidden" || error.kind === "rejected") {
+      throw new AppError("Google didn't allow changing their access here. Open the Sheet and use Share there.");
+    }
+    throw error;
+  }
 }
 
 export async function removeAccess(groupId: string, permissionId: string) {

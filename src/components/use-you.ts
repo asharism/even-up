@@ -10,7 +10,7 @@ export function useYou() {
   const { group, account } = useGroup();
   const key = account && youKey(account, group.id);
   const answer = useSyncExternalStore(onRemember, () => key && recall(key), () => null);
-  const { you, ask } = whoIsYou(answer, group);
+  const { you, ask } = whoIsYou(answer, group, group.canEdit);
   const people: People = { names: new Map(group.members.map((m) => [m.id, m.name])), you };
   const answerWith = (value: string) => {
     if (key) remember(key, value);

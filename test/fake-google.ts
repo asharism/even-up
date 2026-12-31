@@ -200,21 +200,29 @@ export class FakeGoogle {
     if (method === "GET") return { status: 200, body: { permissions: all } };
     if (method === "POST") {
       const { type, role, emailAddress } = body as { type: string; role: string; emailAddress: string };
-      if (type !== "user" || role !== "writer") throw new Error("Even Up only adds people as editors");
+      if (type !== "user" || (role !== "writer" && role !== "reader")) throw new Error("Even Up only adds people as editors or viewers");
       if (query.get("sendNotificationEmail") !== "true") throw new Error("Google must send the email");
-      file.editors.add(emailAddress);
+      file.viewers.delete(emailAddress);
+      file.editors.delete(emailAddress);
+      if (role === "writer") file.editors.add(emailAddress);
+      else file.viewers.add(emailAddress);
       this.emails.push({ to: emailAddress, message: query.get("emailMessage") ?? "" });
       return { status: 200, body: { id: permissionId(emailAddress) } };
     }
     const target = all.find((p) => p.id === id);
     if (!target) return error(404, "notFound");
     if (target.role === "owner") return error(403, "insufficientFilePermissions");
-    file.viewers.delete(target.emailAddress);
-    file.editors.delete(target.emailAddress);
     if (method === "PATCH") {
-      file.editors.add(target.emailAddress);
+      const { role } = body as { role: string };
+      if (role !== "writer" && role !== "reader") throw new Error("Even Up only sets writer or reader");
+      file.viewers.delete(target.emailAddress);
+      file.editors.delete(target.emailAddress);
+      if (role === "writer") file.editors.add(target.emailAddress);
+      else file.viewers.add(target.emailAddress);
       return { status: 200, body: { id } };
     }
+    file.viewers.delete(target.emailAddress);
+    file.editors.delete(target.emailAddress);
     return { status: 204, body: undefined };
   }
 
@@ -235,7 +243,15 @@ export class FakeGoogle {
       const files = [...this.files.values()].filter((f) => visible(f) && !f.trashed);
       return {
         status: 200,
-        body: { files: files.map((f) => ({ id: f.id, name: f.name, ownedByMe: f.owner === user, modifiedTime: f.modifiedTime })) },
+        body: {
+          files: files.map((f) => ({
+            id: f.id,
+            name: f.name,
+            ownedByMe: f.owner === user,
+            modifiedTime: f.modifiedTime,
+            capabilities: { canEdit: this.canEdit(f, user) },
+          })),
+        },
       };
     }
     const file = this.files.get(decodeURIComponent(id));

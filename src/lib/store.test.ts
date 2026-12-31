@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeGoogle, type FakeRequest } from "../../test/fake-google";
 import { directDebts, netBalances, simplifiedPayments } from "./balances";
+import { InputError } from "./errors";
 import { auth, signIn } from "./google/auth";
+import { listAccess } from "./sharing";
 import * as store from "./store";
 import type { ExpenseForm } from "./validation";
 import { defaultPayment, describeStanding } from "./you";
@@ -250,7 +252,7 @@ describe("sharing", () => {
     await expect(load()).rejects.toMatchObject({ kind: "no-access" });
     file.opened.add("bo@example.com"); // what choosing it does
     expect(await load()).toMatchObject({ name: "Cabin", canEdit: true, canDelete: false });
-    expect(await store.listGroups()).toEqual([{ id: group, name: "Cabin", shared: true }]);
+    expect(await store.listGroups()).toEqual([{ id: group, name: "Cabin", shared: true, canEdit: true }]);
     await store.saveExpense(group, dinner(), store.newRow());
     expect(await nets()).toEqual([6666, -3333, -3333]);
   });
@@ -262,6 +264,80 @@ describe("sharing", () => {
     await signInAs("cy@example.com");
     expect(await load()).toMatchObject({ canEdit: false });
     await expect(store.saveExpense(group, dinner(), store.newRow())).rejects.toMatchObject({ kind: "forbidden" });
+  });
+});
+
+describe("as a viewer", () => {
+  const viewer = "vi@example.com";
+  const everything = () => JSON.stringify([google.files.get(group)!.name, google.files.get(group)!.tabs]);
+  const writes = () => google.requests.filter((r) => r.method !== "GET");
+
+  /** Older Sheets have no "On hold" column until the first hold. */
+  async function viewSheet(held: boolean) {
+    await store.saveExpense(group, dinner(), store.newRow());
+    await store.savePayment(group, payment(), store.newRow());
+    await store.saveMember(group, "Dee", store.newRow());
+    if (held) await store.setHold(group, true, (await load()).expenses[0]);
+    expect(google.tab(group, "About")[0][1]).toBe(held ? 2 : 1);
+    google.files.get(group)!.viewers.add(viewer);
+    google.files.get(group)!.opened.add(viewer);
+    await signInAs(viewer);
+    google.requests = [];
+  }
+
+  describe.each([
+    ["an older Sheet", false],
+    ["a Sheet with holds", true],
+  ])("of %s", (_, held) => {
+    beforeEach(() => viewSheet(held));
+
+    // Google would refuse a write, so opening the group would fail for them.
+    it("opens the group without writing anything", async () => {
+      const [summary] = await store.listGroups();
+      expect(summary).toMatchObject({ id: group, shared: true, canEdit: false });
+      await store.loadStanding(summary);
+      expect(await load()).toMatchObject({
+        canEdit: false,
+        canDelete: false,
+        canShare: false,
+        expenses: [{ onHold: held }],
+        payments: [{}],
+      });
+      expect(writes()).toEqual([]);
+    });
+
+    it.each<[string, (g: store.Group) => Promise<unknown>]>([
+      ["add a person", () => store.saveMember(group, "Vi", store.newRow())],
+      ["remove a person", (g) => store.removeMember(group, g.members[3])],
+      ["add an expense", () => store.saveExpense(group, dinner(), store.newRow())],
+      ["edit an expense", (g) => store.saveExpense(group, dinner({ amount: "1" }), g.expenses[0])],
+      ["delete an expense", (g) => store.deleteExpense(group, g.expenses[0])],
+      ["change a hold", (g) => store.setHold(group, !held, g.expenses[0])],
+      ["record a payment", () => store.savePayment(group, payment(), store.newRow())],
+      ["delete a payment", (g) => store.deletePayment(group, g.payments[0])],
+      ["refresh the Balances tab", (g) => store.writeBalancesTab(g)],
+      ["rename the group", () => store.renameGroup(group, "Elsewhere")],
+      ["delete the group", () => store.deleteGroup(group)],
+    ])("can't %s", async (_, write) => {
+      const before = everything();
+      await expect(write(await load())).rejects.toMatchObject({ kind: "forbidden" });
+      expect(everything()).toBe(before);
+    });
+  });
+
+  it("is never someone an expense can be split with, or paid by", async () => {
+    await viewSheet(false);
+    await signInAs("ana@example.com");
+    const [{ id }] = (await listAccess(group)).filter((a) => a.email === viewer);
+    expect((await load()).members.map((m) => m.name)).toEqual(["Ana", "Bo", "Cy", "Dee"]);
+    google.requests = [];
+    for (const who of [viewer, id]) {
+      const split = dinner({ entries: [{ memberId: who, value: "" }] });
+      await expect(store.saveExpense(group, split, store.newRow())).rejects.toBeInstanceOf(InputError);
+      await expect(store.saveExpense(group, dinner({ payerId: who }), store.newRow())).rejects.toBeInstanceOf(InputError);
+      await expect(store.savePayment(group, { ...payment(), fromId: who }, store.newRow())).rejects.toBeInstanceOf(InputError);
+    }
+    expect(writes()).toEqual([]);
   });
 });
 
@@ -338,7 +414,12 @@ describe("putting an expense on hold", () => {
     const ids = g.members.map((m) => m.id);
     const n = netBalances(ids, g.expenses, g.payments);
     await store.writeBalancesTab(g);
-    const { group: listed, nets: listedNets } = await store.loadStanding({ id: group, name: "Cabin", shared: false });
+    const { group: listed, nets: listedNets } = await store.loadStanding({
+      id: group,
+      name: "Cabin",
+      shared: false,
+      canEdit: true,
+    });
     return {
       nets: n,
       fewer: simplifiedPayments(n),
@@ -372,7 +453,7 @@ describe("putting an expense on hold", () => {
   it("says in the list of groups and in the Sheet that the numbers aren't complete", async () => {
     await store.deleteExpense(group, await find("Lunch"));
     await store.setHold(group, true, await find("Dinner"));
-    const { group: g, nets: n } = await store.loadStanding({ id: group, name: "Cabin", shared: false });
+    const { group: g, nets: n } = await store.loadStanding({ id: group, name: "Cabin", shared: false, canEdit: true });
     expect(describeStanding(g, n, bo)).toBe("Everyone is even, not counting $100.00 on hold");
     await store.writeBalancesTab(await load());
     expect(google.tab(group, "Balances")[1][0]).toBe("Not counting 1 expense on hold, $100.00.");

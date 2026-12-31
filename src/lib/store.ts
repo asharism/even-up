@@ -32,7 +32,7 @@ import { heldNote } from "./you";
 
 export type { BadRow, Expense, Member, Payment } from "./sheet-format";
 export type Group = GroupData & { id: string; name: string; canEdit: boolean; canDelete: boolean; canShare: boolean };
-export type GroupSummary = { id: string; name: string; shared: boolean; modifiedTime?: string };
+export type GroupSummary = { id: string; name: string; shared: boolean; canEdit: boolean; modifiedTime?: string };
 
 /**
  * Which row a save is for. A form makes a new ID when it opens and keeps it, so pressing Save again
@@ -56,7 +56,13 @@ function unwrap<T>(result: Validated<T>): T {
 
 export async function listGroups(): Promise<GroupSummary[]> {
   const files = await api.listSpreadsheets();
-  return files.map(({ id, name, ownedByMe, modifiedTime }) => ({ id, name, modifiedTime, shared: ownedByMe === false }));
+  return files.map(({ id, name, ownedByMe, modifiedTime, capabilities }) => ({
+    id,
+    name,
+    modifiedTime,
+    shared: ownedByMe === false,
+    canEdit: capabilities?.canEdit !== false,
+  }));
 }
 
 async function readData(groupId: string): Promise<GroupData> {

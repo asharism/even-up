@@ -46,8 +46,12 @@ export function MembersCard() {
         </CardTitle>
         <CardDescription>
           {members.length === 0
-            ? "Add everyone who shares costs in this group."
-            : "Anyone with an expense or payment has to stay in the group."}
+            ? canEdit
+              ? "Add everyone who shares costs in this group."
+              : "Nobody has been added yet."
+            : canEdit
+              ? "Anyone with an expense or payment has to stay in the group."
+              : "The people who share costs in this group."}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -85,7 +89,7 @@ export function MembersCard() {
             ))}
           </ul>
         )}
-        {account && members.length > 0 && !ask && <ChangeYou />}
+        {canEdit && account && members.length > 0 && !ask && <ChangeYou />}
         {canEdit && (
           <form
             ref={formRef}

@@ -74,7 +74,13 @@ const sheet = (id: string) => `${SHEETS}/${encodeURIComponent(id)}`;
 
 // Drive
 
-export type DriveFile = { id: string; name: string; ownedByMe?: boolean; modifiedTime?: string };
+export type DriveFile = {
+  id: string;
+  name: string;
+  ownedByMe?: boolean;
+  modifiedTime?: string;
+  capabilities?: { canEdit: boolean };
+};
 
 /** With the drive.file scope, Drive lists only files this app created or the user picked for it. */
 export async function listSpreadsheets(): Promise<DriveFile[]> {
@@ -85,7 +91,7 @@ export async function listSpreadsheets(): Promise<DriveFile[]> {
       q: "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
       orderBy: "modifiedTime desc",
       pageSize: "100",
-      fields: "nextPageToken,files(id,name,ownedByMe,modifiedTime)",
+      fields: "nextPageToken,files(id,name,ownedByMe,modifiedTime,capabilities/canEdit)",
       ...(pageToken && { pageToken }),
     });
     const page = await request<{ files: DriveFile[]; nextPageToken?: string }>(`${DRIVE}?${query}`);
@@ -157,16 +163,16 @@ export async function listPermissions(id: string): Promise<Permission[]> {
   return permissions;
 }
 
-/** Adds an editor. Google emails them `message` with its own link to the file. */
-export const shareWithEmail = (id: string, emailAddress: string, message: string) =>
+/** Adds someone with `role`. Google emails them `message` with its own link to the file. */
+export const shareWithEmail = (id: string, emailAddress: string, message: string, role: "writer" | "reader") =>
   request(
     `${permissionsUrl(id)}?${new URLSearchParams({ sendNotificationEmail: "true", emailMessage: message, fields: "id" })}`,
     "POST",
-    { type: "user", role: "writer", emailAddress },
+    { type: "user", role, emailAddress },
   );
 
-export const makeEditor = (id: string, permissionId: string) =>
-  request(`${permissionsUrl(id)}/${encodeURIComponent(permissionId)}?fields=id`, "PATCH", { role: "writer" });
+export const setRole = (id: string, permissionId: string, role: "writer" | "reader") =>
+  request(`${permissionsUrl(id)}/${encodeURIComponent(permissionId)}?fields=id`, "PATCH", { role });
 
 export const deletePermission = (id: string, permissionId: string) =>
   request(`${permissionsUrl(id)}/${encodeURIComponent(permissionId)}`, "DELETE");

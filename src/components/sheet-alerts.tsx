@@ -10,8 +10,18 @@ import { sheetUrl } from "@/lib/store";
 export function SheetAlerts() {
   const { group, refresh, refreshError, balancesTabFailed } = useGroup();
   const { badRows } = group;
+  const viewer = !group.canEdit;
   return (
     <>
+      {viewer && (
+        <Alert>
+          <EyeIcon />
+          <AlertTitle>View only</AlertTitle>
+          <AlertDescription>
+            You can see everything in this group, but not change it. If you need to, ask whoever shared it with you.
+          </AlertDescription>
+        </Alert>
+      )}
       <LoadProblem error={refreshError} title="This may be out of date" onRetry={() => void refresh()} />
       {badRows.length > 0 && (
         <Alert variant="destructive">
@@ -30,11 +40,18 @@ export function SheetAlerts() {
               ))}
             </ul>
             <span>
-              Rows with problems are left out of everything below. To undo a change made by hand, open{" "}
-              <a href={sheetUrl(group.id)} target="_blank" rel="noreferrer">
-                the Sheet
-              </a>{" "}
-              and use File &gt; Version history.
+              Rows with problems are left out of everything below.{" "}
+              {viewer ? (
+                "Someone who can edit the group can fix them."
+              ) : (
+                <>
+                  To undo a change made by hand, open{" "}
+                  <a href={sheetUrl(group.id)} target="_blank" rel="noreferrer">
+                    the Sheet
+                  </a>{" "}
+                  and use File &gt; Version history.
+                </>
+              )}
             </span>
           </AlertDescription>
         </Alert>
@@ -45,15 +62,6 @@ export function SheetAlerts() {
           <AlertTitle>Saved, but the Balances tab wasn&apos;t updated</AlertTitle>
           <AlertDescription>
             The balances here are right. The copy inside the Sheet will catch up with the next change.
-          </AlertDescription>
-        </Alert>
-      )}
-      {!group.canEdit && (
-        <Alert>
-          <EyeIcon />
-          <AlertTitle>You can look, but not make changes</AlertTitle>
-          <AlertDescription>
-            Ask the group&apos;s creator to share the Sheet with you as an Editor.
           </AlertDescription>
         </Alert>
       )}

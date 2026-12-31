@@ -61,8 +61,9 @@ that allows only this site and the Google addresses it needs.
 
 ## Share a group
 
-1. In the group, enter the person's Google email under **Share this group** and press **Share and
-   email them**. They become an Editor of the Sheet, and Google emails them the invite link.
+1. In the group, enter the person's Google email under **Share this group**, choose **Can edit** or
+   **Can view**, and press **Share and email them**. They become an Editor or a Viewer of the Sheet, and
+   Google emails them the invite link.
 2. You can also send the invite link yourself. The link alone gives nobody access.
 3. The first time, they sign in with that email, press **Choose the file** and select the group's
    Sheet. Google requires this once per person before the app may open a file someone else made. After
@@ -71,8 +72,12 @@ that allows only this site and the Google addresses it needs.
 **While the Google app is in Testing**, only people listed as test users (setup step 6) can sign in.
 Google still emails anyone else you invite, but they can't get into Even Up until you add them there.
 
-**Who has access** lists everyone who can open the Sheet and can remove anyone but the owner. Editors
-can invite people too, unless the owner turned that off in Google Sheets.
+**Viewers** see everything in the group but can't change it, and Google enforces that. They aren't one of
+the people, so they are never in a split, a balance or a payment. Don't add them under **People**.
+
+**Who has access** lists everyone who can open the Sheet. There you can switch someone between Can edit
+and Can view, or remove them, but not the owner. Editors can do this too, unless the owner turned that
+off in Google Sheets.
 
 ## Which one is you
 

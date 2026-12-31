@@ -6,10 +6,12 @@ import NotFound from "@/app/not-found";
 import { GroupView } from "@/components/group-view";
 import { LoadProblem } from "@/components/load-problem";
 import { Loading } from "@/components/loading";
+import { notify } from "@/components/notice";
 import { OpenShared } from "@/components/open-shared";
 import { RequireSignIn } from "@/components/sign-in";
 import { GroupContext } from "@/components/use-group";
 import { useRemote } from "@/components/use-remote";
+import { changeGroup } from "@/lib/change";
 import { GoogleError } from "@/lib/errors";
 import { getAccountId } from "@/lib/google/api";
 import { loadGroup, writeBalancesTab } from "@/lib/store";
@@ -60,15 +62,23 @@ function GroupLoader({ id }: { id: string }) {
     );
   }
 
-  async function change(save: () => Promise<void>) {
-    await save();
-    const fresh = await reload();
-    if (!fresh) return; // saved, and `error` says why it couldn't be shown
-    writeBalancesTab(fresh.group).then(
+  const change = async (save: () => Promise<void>) => {
+    const fresh = await changeGroup(
+      group,
+      save,
+      async () => (await reload())?.group ?? null,
+      () => {
+        // The form this came from closes, so its message has to go somewhere else.
+        notify("You can only view this group now. Nothing was saved.", false);
+        requestAnimationFrame(() => document.getElementById("group-name")?.focus());
+      },
+    );
+    if (!fresh?.canEdit) return; // saved, and `error` says why it couldn't be shown
+    writeBalancesTab(fresh).then(
       () => setBalancesTabFailed(false),
       () => setBalancesTabFailed(true),
     );
-  }
+  };
 
   return (
     <GroupContext value={{ group, account: data.account, change, refresh: reload, refreshing: loading, refreshError: error, balancesTabFailed }}>

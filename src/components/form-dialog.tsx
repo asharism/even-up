@@ -179,8 +179,7 @@ export function DialogForm({
   pending: boolean;
   onSubmit: () => void;
   messages?: ReactNode;
-  /** Leave out for someone who can only look. */
-  actions?: ReactNode;
+  actions: ReactNode;
   children: ReactNode;
 }) {
   const { markEdited, setSaving } = useFormDialog();
@@ -192,19 +191,17 @@ export function DialogForm({
       onInput={markEdited}
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
-        if (actions && !pending) onSubmit();
+        if (!pending) onSubmit();
       }}
       className="flex min-h-0 flex-col"
     >
       <div className="min-h-0 scroll-py-3 overflow-y-auto overscroll-contain px-4 pt-1 pb-4">
         <FieldGroup>{children}</FieldGroup>
       </div>
-      {actions && (
-        <DialogFooter className="m-0 shrink-0 flex-col gap-3 px-4 py-3 sm:flex-col">
-          {messages}
-          <div className="flex items-center justify-between gap-2">{actions}</div>
-        </DialogFooter>
-      )}
+      <DialogFooter className="m-0 shrink-0 flex-col gap-3 px-4 py-3 sm:flex-col">
+        {messages}
+        <div className="flex items-center justify-between gap-2">{actions}</div>
+      </DialogFooter>
     </form>
   );
 }

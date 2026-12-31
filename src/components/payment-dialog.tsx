@@ -29,10 +29,9 @@ export function PaymentDialog({
   children,
   ...form
 }: Props & { trigger: ReactElement; children: ReactNode }) {
-  const { canEdit } = useGroup().group;
   return (
     <FormDialog
-      title={!canEdit ? "Payment" : form.payment ? "Edit payment" : "Record a payment"}
+      title={form.payment ? "Edit payment" : "Record a payment"}
       description="Log money that has already changed hands. Even Up doesn't move any money."
       trigger={trigger}
       form={<PaymentForm {...form} />}
@@ -84,26 +83,24 @@ function PaymentForm({ payment, suggestion }: Props) {
       }}
       messages={<FormError errors={errors} />}
       actions={
-        group.canEdit && (
-          <>
-            {payment && (
-              <DeleteDialog
-                title="Delete this payment?"
-                description={`The ${formatCents(payment.amountCents)} payment from ${object(people, payment.fromId)} to ${object(people, payment.toId)} will count as unpaid again.`}
-                action={() => change(() => deletePayment(group.id, { id: row.id, version: row.version! }))}
-                onDeleted={() => {
-                  notify("Payment deleted");
-                  close();
-                  document.getElementById("payments")?.focus(); // the row that had focus is gone
-                }}
-                trigger={<Button variant="destructive" disabled={pending} />}
-              >
-                Delete
-              </DeleteDialog>
-            )}
-            <SubmitButton pending={pending}>{payment ? "Save changes" : "Record payment"}</SubmitButton>
-          </>
-        )
+        <>
+          {payment && (
+            <DeleteDialog
+              title="Delete this payment?"
+              description={`The ${formatCents(payment.amountCents)} payment from ${object(people, payment.fromId)} to ${object(people, payment.toId)} will count as unpaid again.`}
+              action={() => change(() => deletePayment(group.id, { id: row.id, version: row.version! }))}
+              onDeleted={() => {
+                notify("Payment deleted");
+                close();
+                document.getElementById("payments")?.focus(); // the row that had focus is gone
+              }}
+              trigger={<Button variant="destructive" disabled={pending} />}
+            >
+              Delete
+            </DeleteDialog>
+          )}
+          <SubmitButton pending={pending}>{payment ? "Save changes" : "Record payment"}</SubmitButton>
+        </>
       }
     >
       <LabelledField id="from" label="Who paid" error={errors.fromId}>

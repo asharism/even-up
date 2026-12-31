@@ -23,7 +23,7 @@ import { useYou } from "@/components/use-you";
 import { directDebts, netBalances, simplifiedPayments, type Transfer } from "@/lib/balances";
 import { formatDate } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
-import { deleteGroup, type Expense, renameGroup } from "@/lib/store";
+import { deleteGroup, type Expense, type Payment, renameGroup } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { heldNote, object, pays, type People, subject, yourBalance } from "@/lib/you";
 
@@ -225,7 +225,9 @@ export function GroupView() {
               <p className="text-muted-foreground">The only expenses here have problems. See above.</p>
             ) : expenses.length === 0 ? (
               <NoRows icon={<ReceiptIcon />} title="No expenses yet">
-                Add the first thing someone paid for. It splits equally unless you change it.
+                {canEdit
+                  ? "Add the first thing someone paid for. It splits equally unless you change it."
+                  : "Expenses appear here once someone adds them."}
               </NoRows>
             ) : (
               <>
@@ -271,22 +273,24 @@ export function GroupView() {
               <p className="text-muted-foreground">The only payments here have problems. See above.</p>
             ) : payments.length === 0 ? (
               <NoRows icon={<HandCoinsIcon />} title="No payments yet">
-                When someone pays another person back, record it here to update the balances.
+                {canEdit
+                  ? "When someone pays another person back, record it here to update the balances."
+                  : "Payments appear here once someone records them."}
               </NoRows>
             ) : (
               <ul className="flex flex-col divide-y">
                 {payments.map((payment) => (
                   <li key={payment.id}>
-                    <PaymentDialog payment={payment} trigger={<button type="button" className={ROW} />}>
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="font-medium break-words">
-                          {subject(people, payment.fromId)} paid {object(people, payment.toId)}
-                        </span>
-                        <span className="text-muted-foreground">{formatDate(payment.date)}</span>
-                      </span>
-                      <span className="font-medium tabular-nums">{formatCents(payment.amountCents)}</span>
-                      <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-                    </PaymentDialog>
+                    {canEdit ? (
+                      <PaymentDialog payment={payment} trigger={<button type="button" className={ROW} />}>
+                        <PaymentRow payment={payment} people={people} />
+                        <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                      </PaymentDialog>
+                    ) : (
+                      <div className="flex items-center gap-3 py-2.5">
+                        <PaymentRow payment={payment} people={people} />
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -312,6 +316,20 @@ export function GroupView() {
 
 const ROW =
   "-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring";
+
+function PaymentRow({ payment, people }: { payment: Payment; people: People }) {
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="font-medium break-words">
+          {subject(people, payment.fromId)} paid {object(people, payment.toId)}
+        </span>
+        <span className="text-muted-foreground">{formatDate(payment.date)}</span>
+      </span>
+      <span className="font-medium tabular-nums">{formatCents(payment.amountCents)}</span>
+    </>
+  );
+}
 
 function ExpenseRow({ expense, people }: { expense: Expense; people: People }) {
   const equalForAll = expense.splitType === "equal" && expense.splits.length === people.names.size;

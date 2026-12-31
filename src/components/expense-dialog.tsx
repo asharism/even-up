@@ -14,7 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useGroup } from "@/components/use-group";
 import { useSubmit } from "@/components/use-submit";
 import { useYou } from "@/components/use-you";
-import { today } from "@/lib/dates";
+import { formatDate, today } from "@/lib/dates";
 import { recall, remember } from "@/lib/device";
 import { formatCents, hundredthsToText } from "@/lib/money";
 import { type Person, remaining, shareRest, startSplit } from "@/lib/split-entry";
@@ -42,13 +42,62 @@ export function ExpenseDialog({
   const { canEdit } = useGroup().group;
   return (
     <FormDialog
+      key={String(canEdit)} // closes an open form when it can no longer be saved
       title={!canEdit ? "Expense" : form.expense ? "Edit expense" : "Add an expense"}
       trigger={trigger}
-      focusId={form.expense ? undefined : "amount"}
-      form={<ExpenseForm {...form} />}
+      focusId={!canEdit || form.expense ? undefined : "amount"}
+      form={<ExpenseBody {...form} />}
     >
       {children}
     </FormDialog>
+  );
+}
+
+export function ExpenseBody(form: Props) {
+  const { canEdit } = useGroup().group;
+  if (canEdit) return <ExpenseForm {...form} />;
+  return form.expense && <ExpenseDetails expense={form.expense} />;
+}
+
+/** What someone who can only look sees instead of the form. */
+function ExpenseDetails({ expense }: { expense: Expense }) {
+  const { people } = useYou();
+  const rows = [
+    ["Description", expense.description],
+    ["Amount", formatCents(expense.amountCents)],
+    ["Paid by", people.names.get(expense.payerId)],
+    ["Date", formatDate(expense.date)],
+    ["Split", SPLITS.find((s) => s.type === expense.splitType)!.label],
+  ];
+  return (
+    <div className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pt-1 pb-4">
+      {expense.onHold && (
+        <div>
+          <p className="font-medium">On hold</p>
+          <p className="text-muted-foreground">Not counted in the balances.</p>
+        </div>
+      )}
+      <Rows rows={rows} />
+      <section aria-labelledby="shares" className="flex flex-col gap-1">
+        <h3 id="shares" className="font-medium">
+          Each person&apos;s share
+        </h3>
+        <Rows rows={expense.splits.map((s) => [people.names.get(s.memberId), formatCents(s.amountCents)])} />
+      </section>
+    </div>
+  );
+}
+
+function Rows({ rows }: { rows: (string | undefined)[][] }) {
+  return (
+    <dl className="flex flex-col divide-y">
+      {rows.map(([term, text], i) => (
+        <div key={i} className="flex justify-between gap-4 py-2">
+          <dt className="max-w-1/2 shrink-0 text-muted-foreground break-words">{term}</dt>
+          <dd className="min-w-0 text-right break-words tabular-nums">{text}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -147,33 +196,31 @@ function ExpenseForm({ expense }: Props) {
         </>
       }
       actions={
-        group.canEdit && (
-          <>
-            {expense && (
-              <DeleteDialog
-                title={`Delete ${expense.description}?`}
-                description={
-                  onHold
-                    ? "It is on hold, so the balances stay as they are."
-                    : "Everyone's balance will be worked out again without it."
-                }
-                action={() => change(() => deleteExpense(group.id, { id: row.id, version: row.version! }))}
-                onDeleted={() => {
-                  notify("Expense deleted");
-                  close();
-                  document.getElementById("expenses")?.focus(); // the row that had focus is gone
-                }}
-                trigger={<Button variant="destructive" disabled={pending} />}
-              >
-                Delete
-              </DeleteDialog>
-            )}
-            <SubmitButton pending={pending}>{expense ? "Save changes" : "Add expense"}</SubmitButton>
-          </>
-        )
+        <>
+          {expense && (
+            <DeleteDialog
+              title={`Delete ${expense.description}?`}
+              description={
+                onHold
+                  ? "It is on hold, so the balances stay as they are."
+                  : "Everyone's balance will be worked out again without it."
+              }
+              action={() => change(() => deleteExpense(group.id, { id: row.id, version: row.version! }))}
+              onDeleted={() => {
+                notify("Expense deleted");
+                close();
+                document.getElementById("expenses")?.focus(); // the row that had focus is gone
+              }}
+              trigger={<Button variant="destructive" disabled={pending} />}
+            >
+              Delete
+            </DeleteDialog>
+          )}
+          <SubmitButton pending={pending}>{expense ? "Save changes" : "Add expense"}</SubmitButton>
+        </>
       }
     >
-      {expense && (onHold || group.canEdit) && (
+      {expense && (
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             {onHold && <p className="font-medium">On hold</p>}
@@ -185,17 +232,15 @@ function ExpenseForm({ expense }: Props) {
                   : "In dispute? A hold keeps it in the list but out of the balances."}
             </FieldDescription>
           </div>
-          {group.canEdit && (
-            <Button
-              type="button"
-              variant="outline"
-              aria-describedby="hold-hint"
-              disabled={pending || edited}
-              onClick={toggleHold}
-            >
-              {onHold ? "Take off hold" : "Put on hold"}
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            aria-describedby="hold-hint"
+            disabled={pending || edited}
+            onClick={toggleHold}
+          >
+            {onHold ? "Take off hold" : "Put on hold"}
+          </Button>
         </div>
       )}
       <LabelledField id="amount" label="Amount" error={errors.amount}>

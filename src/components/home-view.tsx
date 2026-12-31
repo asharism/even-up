@@ -77,7 +77,11 @@ export function HomeView({ groups }: { groups: GroupSummary[] }) {
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate font-medium">{group.name}</span>
                 <span className="truncate text-sm text-muted-foreground">
-                  {group.shared ? "Shared with you" : "Created by you"}
+                  {group.shared
+                    ? group.canEdit
+                      ? "Shared with you"
+                      : "Shared with you · View only"
+                    : "Created by you"}
                 </span>
                 {i < MAX_STANDINGS && <StandingLine group={group} />}
               </span>
@@ -97,7 +101,7 @@ function StandingLine({ group }: { group: GroupSummary }) {
     Promise.all([loadStanding(group), getAccountId().catch(() => null)]).then(
       ([standing, account]) => {
         const answer = account && recall(youKey(account, group.id));
-        const { you } = whoIsYou(answer, standing.group);
+        const { you } = whoIsYou(answer, standing.group, group.canEdit);
         if (current) setText(describeStanding(standing.group, standing.nets, you));
       },
       () => current && setText("Open to see the balances"),
