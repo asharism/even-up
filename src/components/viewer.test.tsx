@@ -5,6 +5,7 @@ import { GroupView } from "@/components/group-view";
 import { HomeView } from "@/components/home-view";
 import { GroupContext } from "@/components/use-group";
 import type { Group } from "@/lib/store";
+import { type Place, presentSteps, type TargetId, tourSteps } from "@/lib/tour";
 
 vi.stubGlobal("window", { location: { origin: "https://even-up.example" } });
 
@@ -167,5 +168,40 @@ describe("the list of groups", () => {
     const summary = { id: "sheet-1", name: "Trip", shared: true };
     expect(renderToStaticMarkup(<HomeView groups={[{ ...summary, canEdit: false }]} />)).toContain("View only");
     expect(renderToStaticMarkup(<HomeView groups={[{ ...summary, canEdit: true }]} />)).not.toContain("View only");
+  });
+});
+
+describe("what the tour points at", () => {
+  // A step whose target is missing is left out silently, so a renamed one would go unnoticed.
+  const stepsOn = (html: string, place: Place) =>
+    presentSteps(tourSteps(place), (t: TargetId) => html.includes(`data-tour="${t}"`)).map((s) => s.id);
+  const group = (canEdit: boolean, empty = false) => ({ page: "group", canEdit, empty }) as const;
+
+  it("is all there on the list of groups", () => {
+    const one = [{ id: "sheet-1", name: "Trip", shared: true, canEdit: true }];
+    const home = (groups: typeof one) => renderToStaticMarkup(<HomeView groups={groups} />);
+    expect(stepsOn(home([]), { page: "home", empty: true })).toEqual(["new-group", "home-data"]);
+    expect(stepsOn(home(one), { page: "home", empty: false })).toEqual(["new-group", "open-group"]);
+  });
+
+  it("is all there in a group", () => {
+    expect(stepsOn(render({ ...groupBase, canEdit: true }), group(true))).toEqual(
+      ["balances", "settle", "record", "add-expense", "expense", "people", "share", "sheet"],
+    );
+    expect(stepsOn(render({ ...groupBase, canEdit: false }), group(false))).toEqual(
+      ["viewer", "balances", "settle", "expense", "sheet"],
+    );
+    const shareless = render({ ...groupBase, canEdit: true, canShare: false });
+    expect(stepsOn(shareless, group(true)).slice(-2)).toEqual(["link", "sheet"]);
+  });
+
+  it("is what a new group has", () => {
+    const empty = { ...groupBase, canEdit: true, members: [], expenses: [], payments: [] };
+    expect(stepsOn(render(empty), group(true, true))).toEqual(["people", "share", "sheet"]);
+    const people = { ...empty, members: groupBase.members };
+    expect(stepsOn(render(people), group(true, true))).toEqual(
+      ["people", "balances", "record", "add-expense", "share", "sheet"],
+    );
+    expect(stepsOn(render({ ...people, canEdit: false }), group(false, true))).toEqual(["viewer", "balances", "sheet"]);
   });
 });

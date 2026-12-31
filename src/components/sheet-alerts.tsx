@@ -5,6 +5,7 @@ import { LoadProblem } from "@/components/load-problem";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useGroup } from "@/components/use-group";
 import { sheetUrl } from "@/lib/store";
+import { tourTarget } from "@/lib/tour";
 
 /** Everything the user should know about the Sheet before trusting the numbers below. */
 export function SheetAlerts() {
@@ -14,7 +15,7 @@ export function SheetAlerts() {
   return (
     <>
       {viewer && (
-        <Alert>
+        <Alert {...tourTarget("view-only")}>
           <EyeIcon />
           <AlertTitle>View only</AlertTitle>
           <AlertDescription>

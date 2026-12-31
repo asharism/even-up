@@ -128,15 +128,25 @@ the user opened, then writes one row.
 
 ## The tour
 
-- The offer is a card in the page, never a dialog that opens by itself. It waits until "Which one is you?"
-  is answered, and isn't shown in a new group that still has to be filled.
-- Taking it or declining it both count as seen, remembered in the browser under `tour`.
-- The steps are plain data in `src/lib/tour.ts`. They describe the app in words and don't point at parts of
-  the page, so the tour works before any group exists and needs no library.
-- Each step moves focus to its title, so a screen reader reads it and Back can't lose focus.
-- The tour and the form dialogs don't animate for people who ask their device for less motion. Menus and
-  the small "Delete?" questions still fade.
-- New features need a step here, and a check that the viewer steps are still true.
+- Steps are data in `src/lib/tour.ts`. Each names what it points at; `tourTarget` marks that element. A step
+  whose target isn't on the page is left out, so `viewer.test.tsx` lists the steps each page must have.
+  A new feature needs a step, and a check that the viewer steps are still true.
+- **Own code, no library.** The guide is one native `<dialog>` over the whole screen. The browser keeps
+  mouse, keyboard and screen reader away from the page behind it, and handles Esc. A tour library would add
+  its own styles and focus handling to fit to ours, and a dependency to keep up, for about 100 lines.
+- The dialog has no `role` attribute on purpose. `use-remote` skips refreshing while an element with
+  `role="dialog"` is open, to protect a form. The tour has nothing to lose, so data and access stay fresh.
+- While open it measures every frame. That covers scrolling, turning a phone, data arriving, and the two
+  Add expense buttons, of which one is hidden. If a target disappears it goes to the nearest step left.
+- The caption goes where there is more room. A section longer than the screen gets it above.
+- Nothing in it animates.
+- The offer is part of the page and is there from the first moment, so nothing jumps. It shows even while
+  "Which one is you?" is asked. The answer is kept in the browser as `product-tour`: `home` after the part
+  on the list of groups, so that a group still offers the rest, and `done` after that. The old tour's
+  answer (`tour`) is ignored, so everyone is offered the new one once. **Skip**, Esc and **Not now** mean
+  `done` on either page: someone who said no is not asked again.
+- Before signing in and while a group loads there is nothing to point at, so there is no Tour button.
+- The form dialogs still don't animate for people who ask for less motion.
 
 ## Who "you" are
 
