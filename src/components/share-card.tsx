@@ -32,6 +32,7 @@ import {
   type ShareResult,
 } from "@/lib/sharing";
 import { sheetUrl } from "@/lib/store";
+import { tourTarget } from "@/lib/tour";
 import { cn } from "@/lib/utils";
 
 export function ShareCard() {
@@ -42,6 +43,7 @@ export function ShareCard() {
       target="_blank"
       rel="noreferrer"
       className={cn(buttonVariants({ variant: "outline" }), "self-start")}
+      {...tourTarget("sheet-link")}
     >
       <ExternalLinkIcon data-icon="inline-start" />
       Open in Google Sheets
@@ -156,7 +158,7 @@ function Invite({ link }: { link: string }) {
             />
           )}
         </LabelledField>
-        <Field>
+        <Field {...tourTarget("share-role")}>
           <FieldLabel>What they can do</FieldLabel>
           <ToggleGroup
             aria-label="What they can do"
@@ -324,7 +326,7 @@ function InviteLink({ link }: { link: string }) {
   return (
     <Field>
       <FieldLabel htmlFor="invite-link">Invite link</FieldLabel>
-      <div className="flex gap-2">
+      <div className="flex gap-2" {...tourTarget("share-link")}>
         <Input id="invite-link" readOnly value={link} onFocus={(e) => e.target.select()} />
         <Button
           variant="outline"

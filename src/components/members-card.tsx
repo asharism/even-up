@@ -15,6 +15,7 @@ import { useGroup } from "@/components/use-group";
 import { useSubmit } from "@/components/use-submit";
 import { useYou } from "@/components/use-you";
 import { membersInUse, newRow, removeMember, saveMember } from "@/lib/store";
+import { tourTarget } from "@/lib/tour";
 import type { People } from "@/lib/you";
 
 /** A person in a list, marked if it is the one using the app. */
@@ -95,6 +96,7 @@ export function MembersCard() {
             ref={formRef}
             noValidate
             className="flex items-end gap-2"
+            {...tourTarget("add-person")}
             onSubmit={(e) => {
               e.preventDefault();
               if (pending) return;

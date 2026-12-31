@@ -80,11 +80,10 @@ function useVisibleArea() {
   }, []);
 }
 
-/** For a DialogContent with a VisibleArea in it: keeps it inside the part of the page that can be seen. */
-export const VISIBLE_AREA =
+const VISIBLE_AREA =
   "flex max-h-[max(16rem,calc(var(--visible-height,100dvh)-1rem))] flex-col gap-0 p-0 transition-none sm:max-w-md pointer-coarse:top-[calc(var(--visible-top,0px)+0.5rem)] pointer-coarse:max-w-[calc(100%-1rem)] pointer-coarse:translate-y-0 pointer-coarse:sm:max-w-md";
 
-export function VisibleArea() {
+function VisibleArea() {
   useVisibleArea();
   return null;
 }

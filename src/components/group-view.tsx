@@ -18,13 +18,14 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { TourOffer, useTourFor } from "@/components/tour";
+import { TourOffer, useTourPlace } from "@/components/tour";
 import { useGroup } from "@/components/use-group";
 import { useYou } from "@/components/use-you";
 import { directDebts, netBalances, simplifiedPayments, type Transfer } from "@/lib/balances";
 import { dateParts, formatDate, today } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { deleteGroup, type Expense, type Payment, renameGroup } from "@/lib/store";
+import { tourTarget } from "@/lib/tour";
 import { cn } from "@/lib/utils";
 import { heldNote, object, pays, type People, subject, yourBalance } from "@/lib/you";
 
@@ -41,14 +42,14 @@ export function GroupView() {
   const nets = netBalances(ids, expenses, payments);
   const hasBadRows = (tab: string) => group.badRows.some((bad) => bad.tab === tab);
   const isNew = expenses.length + payments.length + group.badRows.length === 0;
-  useTourFor(!canEdit);
+  useTourPlace({ page: "group", canEdit, empty: isNew });
   const yours = nets.find((n) => n.memberId === you);
   const settled = nets.every((n) => n.cents === 0);
   const holds = heldNote(expenses);
 
   const transferList = (transfers: Transfer[]) => (
     <ul className="flex flex-col divide-y">
-      {transfers.map((t) => (
+      {transfers.map((t, i) => (
         <li key={`${t.fromId}-${t.toId}`} className="flex items-center gap-3 py-2">
           <span className="min-w-0 flex-1 break-words">
             {subject(people, t.fromId)} <span className="text-muted-foreground">{pays(people, t.fromId)}</span>{" "}
@@ -62,6 +63,7 @@ export function GroupView() {
                 <Button
                   variant="outline"
                   size="sm"
+                  {...(i === 0 && tourTarget("record"))}
                   aria-label={`Record payment from ${object(people, t.fromId)} to ${object(people, t.toId)}`}
                 />
               }
@@ -133,6 +135,7 @@ export function GroupView() {
       </div>
 
       <SheetAlerts />
+      <TourOffer page="group" />
 
       {/* A new group is about its people. Staying first while they are added keeps the field in place. */}
       {isNew && <MembersCard />}
@@ -140,7 +143,7 @@ export function GroupView() {
 
       {members.length > 0 && (
         <div className="grid items-start gap-6 md:grid-cols-2">
-          <Card>
+          <Card {...tourTarget("balances")}>
             <CardHeader>
               <CardTitle>
                 <h2>Balances</h2>
@@ -182,7 +185,7 @@ export function GroupView() {
             </CardHeader>
             {!settled && (
               <CardContent>
-                <Tabs defaultValue="simplified">
+                <Tabs defaultValue="simplified" {...tourTarget("settle")}>
                   <TabsList className="w-full">
                     <TabsTrigger value="simplified">Fewer payments</TabsTrigger>
                     <TabsTrigger value="direct">Who owes whom</TabsTrigger>
@@ -198,8 +201,6 @@ export function GroupView() {
         </div>
       )}
 
-      {!ask && (!isNew || !canEdit) && <TourOffer />}
-
       {members.length > 0 && (
         <Card>
           <CardHeader>
@@ -210,7 +211,7 @@ export function GroupView() {
             </CardTitle>
             {canEdit && (
               <CardAction className="max-md:hidden">
-                <ExpenseDialog trigger={<Button />}>
+                <ExpenseDialog trigger={<Button {...tourTarget("add-expense")} />}>
                   <PlusIcon data-icon="inline-start" />
                   Add expense
                 </ExpenseDialog>
@@ -229,9 +230,12 @@ export function GroupView() {
             ) : (
               <>
                 <ul className="flex flex-col divide-y">
-                  {(showAll ? expenses : expenses.slice(0, FIRST_ROWS)).map((expense) => (
+                  {(showAll ? expenses : expenses.slice(0, FIRST_ROWS)).map((expense, i) => (
                     <li key={expense.id}>
-                      <ExpenseDialog expense={expense} trigger={<button type="button" className={ROW} />}>
+                      <ExpenseDialog
+                        expense={expense}
+                        trigger={<button type="button" className={ROW} {...(i === 0 && tourTarget("first-expense"))} />}
+                      >
                         <ExpenseRow expense={expense} people={people} />
                       </ExpenseDialog>
                     </li>
@@ -258,7 +262,7 @@ export function GroupView() {
             </CardTitle>
             {canEdit && (
               <CardAction>
-                <PaymentDialog trigger={<Button variant="outline" />}>
+                <PaymentDialog trigger={<Button variant="outline" {...tourTarget("record-payment")} />}>
                   <PlusIcon data-icon="inline-start" />
                   Record payment
                 </PaymentDialog>
@@ -301,7 +305,7 @@ export function GroupView() {
 
       {canEdit && members.length > 0 && (
         <div className="sticky bottom-0 z-10 -mx-4 -mb-8 border-t bg-background px-4 py-3 md:hidden">
-          <ExpenseDialog trigger={<Button className="w-full" />}>
+          <ExpenseDialog trigger={<Button className="w-full" {...tourTarget("add-expense")} />}>
             <PlusIcon data-icon="inline-start" />
             Add expense
           </ExpenseDialog>

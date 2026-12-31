@@ -118,8 +118,9 @@ who added something.
 
 ### Take a tour, if you want one
 
-A short tour is offered once per browser, and the **?** at the top opens it again at any time. Inside a group
-you can only view, it covers only what you can do there.
+A short tour points at each part of the page and says what it is for. Nothing can be pressed or changed while
+it runs. It is offered at the top of the page until you take it or say **Not now**, and **Tour** at the top
+starts it again. The list of groups has a short one, a group has the rest, and viewers see only what they can use.
 
 ### At home on a phone, a computer, and in the dark
 

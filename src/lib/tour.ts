@@ -1,80 +1,153 @@
-export type TourStep = {
+/** Parts of the page the tour can point at, marked with `tourTarget`. */
+export type TargetId =
+  | "new-group"
+  | "first-group"
+  | "home-data"
+  | "add-person"
+  | "add-expense"
+  | "first-expense"
+  | "balances"
+  | "settle"
+  | "record"
+  | "record-payment"
+  | "share-role"
+  | "share-link"
+  | "sheet-link"
+  | "view-only";
+
+/** What the tour can be about. `empty` is a list without groups, or a group without expenses and payments. */
+export type Place = { page: "home"; empty: boolean } | { page: "group"; empty: boolean; canEdit: boolean };
+
+export type Step = {
+  id: string;
+  /** The first one on the page is used. Without any, the step is left out. */
+  targets: TargetId[];
+  /** Also left out when this is on the page. */
+  unless?: TargetId;
   title: string;
   text: string;
-  points?: { term: string; text: string }[];
 };
 
-export function tourSteps(viewer: boolean): TourStep[] {
-  const settlePoints = [
-    { term: "Fewer payments", text: "The short way. You may pay someone you shared nothing with." },
-    { term: "Who owes whom", text: "Each pair of people, from what they actually shared." },
-  ];
+export const tourTarget = (id: TargetId) => ({ "data-tour": id });
 
-  if (viewer) {
+const BALANCES: Step = {
+  id: "balances",
+  targets: ["balances"],
+  title: "Balances",
+  text: "Who owes and who is owed, from all expenses and payments.",
+};
+const WAYS =
+  "Fewer payments is the short way, so you may pay someone you shared nothing with. Who owes whom goes by what each pair shared.";
+
+/** In the order of the page, so that it scrolls one way. */
+export function tourSteps(place: Place): Step[] {
+  if (place.page === "home") {
     return [
       {
-        title: "You are a viewer",
-        text: "You can look at everything in this group, but not change it. You aren't part of any split. If you need to make changes, ask whoever shared the group with you.",
+        id: "new-group",
+        targets: ["new-group"],
+        title: "Start with a group",
+        text: `A group is for people who share costs, like a trip or a home. This makes a new one.${place.empty ? " Then press Tour again inside it to see the rest." : ""}`,
       },
       {
-        title: "Expenses",
-        text: "Each one shows who paid. Open it to see how it was split: equally, by amounts, by percent or by shares.",
+        id: "home-data",
+        targets: ["home-data"],
+        title: "Where your data lives",
+        text: "Each group is a Google Sheet in the Drive of whoever created it. Even Up can open only the files it made or that you chose for it.",
       },
       {
-        title: "Balances and Settle up",
-        text: "Balances show who owes and who is owed. Settle up shows the payments that would make everyone even.",
-        points: settlePoints,
-      },
-      {
-        title: "On hold",
-        text: "An expense marked On hold is being questioned. It stays in the list but counts for nothing until it is taken off hold.",
-      },
-      {
-        title: "Where the data lives",
-        text: "The group is a Google Sheet in the Drive of whoever created it. Even Up reads it for you, and can open only the files it made or that you chose for it.",
+        id: "open-group",
+        targets: ["first-group"],
+        title: "Open a group",
+        text: "The list shows how each group stands. Open one and press Tour there to see expenses, settling up and sharing.",
       },
     ];
   }
-
+  if (!place.canEdit) {
+    return [
+      {
+        id: "viewer",
+        targets: ["view-only"],
+        title: "You are a viewer",
+        text: "You can look at everything here, but not change it. You aren't part of any split. If you need to make changes, ask whoever shared the group with you.",
+      },
+      BALANCES,
+      {
+        id: "settle",
+        targets: ["settle"],
+        title: "Settle up",
+        text: `These are the payments that would make everyone even. ${WAYS}`,
+      },
+      {
+        id: "expense",
+        targets: ["first-expense"],
+        title: "Each expense",
+        text: "Open one to see who paid and how it was split. One marked On hold is being questioned, and counts for nothing until it is taken off hold.",
+      },
+      {
+        id: "sheet",
+        targets: ["sheet-link"],
+        title: "Where the data lives",
+        text: "This group is a Google Sheet in the Drive of whoever created it. You can look at it too.",
+      },
+    ];
+  }
+  const people: Step = {
+    id: "people",
+    targets: ["add-person"],
+    title: "Add the people",
+    text: "Add everyone who shares costs. They don't need an account for you to split with them.",
+  };
   return [
+    ...(place.empty ? [people] : []), // a new group starts with them
+    BALANCES,
+    { id: "settle", targets: ["settle"], title: "Settle up", text: WAYS },
     {
-      title: "Groups and people",
-      text: "A group is for people who share costs, like a trip or a home. Make one with New group, then add everyone's name under People. They don't need an account for you to split with them.",
+      id: "record",
+      targets: ["record", "record-payment"],
+      title: "Record a payment",
+      text: "Pay each other as you normally would, then record it here. Even Up doesn't move any money.",
     },
     {
+      id: "add-expense",
+      targets: ["add-expense"],
       title: "Add an expense",
-      text: "Press Add expense, enter the amount and what it was for, and choose who paid. It is split equally between everyone. Untick anyone who wasn't part of it.",
+      text: "Enter the amount, what it was for and who paid. It is split equally unless you choose amounts, percent or shares. Untick anyone who wasn't part of it.",
     },
     {
-      title: "Four ways to split",
-      text: "Choose how to split while adding or editing an expense.",
-      points: [
-        { term: "Equally", text: "Everyone ticked pays the same." },
-        { term: "Amounts", text: "Type what someone owes. Anyone you leave empty shares the rest." },
-        { term: "Percent", text: "The same, with parts of 100%." },
-        { term: "Shares", text: "Someone with 2 shares pays twice as much as someone with 1." },
-      ],
+      id: "expense",
+      targets: ["first-expense"],
+      title: "Each expense",
+      text: "Open one to see everyone's share or change it. If you disagree with it, press Put on hold there. It stays in the list but counts for nothing until someone takes it off hold.",
     },
+    ...(place.empty ? [] : [people]),
     {
-      title: "Settle up",
-      text: "Balances show who owes and who is owed. Settle up lists payments that make everyone even. Pay each other as you normally would, then press Record. Even Up doesn't move any money.",
-      points: settlePoints,
-    },
-    {
-      title: "Put an expense on hold",
-      text: "If you disagree about an expense, open it and press Put on hold. It stays in the list but counts for nothing until someone takes it off hold.",
-    },
-    {
+      id: "share",
+      targets: ["share-role"],
       title: "Share the group",
-      text: "Enter someone's Google email under Share this group. Google emails them an invite link, and you can copy it to send yourself.",
-      points: [
-        { term: "Can edit", text: "They can add and change expenses, payments and people." },
-        { term: "Can view", text: "They can look, but change nothing. Viewers aren't part of any split." },
-      ],
+      text: "Enter someone's Google email. Can edit lets them add and change things. Can view lets them look, and viewers aren't part of any split.",
     },
     {
+      id: "link",
+      targets: ["share-link"],
+      unless: "share-role",
+      title: "Share the group",
+      text: "This link works for people who already have access. To invite someone else, ask whoever created the group.",
+    },
+    {
+      id: "sheet",
+      targets: ["sheet-link"],
       title: "Where your data lives",
-      text: "Each group is a Google Sheet in the Drive of whoever created it. Make changes here in Even Up, not in the Sheet, or the balances can break. Even Up can open only the files it made or that you chose for it.",
+      text: `This group is a Google Sheet in the Drive of whoever created it. Look at it whenever you like, but make changes here, not in the Sheet, or the balances can break.${place.empty ? " Press Tour again once there is an expense, to see splits, holds and settling up." : ""}`,
     },
   ];
+}
+
+export const presentSteps = (steps: Step[], isThere: (target: TargetId) => boolean) =>
+  steps.filter((step) => step.targets.some(isThere) && !(step.unless && isThere(step.unless)));
+
+/** The current step, or the nearest one left when the page changed: first the next, then the one before. */
+export function stayOn(steps: Step[], present: Step[], current: string): Step | undefined {
+  const at = steps.findIndex((step) => step.id === current);
+  return present.find((step) => steps.indexOf(step) >= at) ?? present.at(-1);
 }
