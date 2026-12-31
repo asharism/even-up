@@ -157,6 +157,9 @@ The build also writes `out/_headers` with the security headers, including a Cont
 only this site and the Google addresses it needs. It does allow inline styles, which Google's scripts and the app's
 own components use.
 
+On its free plan, Netlify adds a script for its own badge (`/.netlify/scripts/hud`) to every page. It isn't part of
+Even Up, and the policy lets it run because it comes from your site's address.
+
 **If Netlify stops the deploy because it found a secret,** see which value the deploy log names. If it is one of
 the three settings, it is a false alarm, because all three are public. Add that exact value to a Netlify
 environment variable called `SECRETS_SCAN_SMART_DETECTION_OMIT_VALUES`
