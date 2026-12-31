@@ -21,7 +21,7 @@ const subscribe = (listener: () => void) => {
 };
 const changed = () => listeners.forEach((listener) => listener());
 
-/** "home": the part on the first screen was taken, so a group still offers the rest. */
+/** "home": the part on the first screen was started, even if skipped, so a group still offers the rest. */
 const answer = (value: "home" | "done") => {
   if (recall("product-tour") !== "done") remember("product-tour", value);
 };
@@ -206,11 +206,7 @@ function Guide({ place }: { place: Place }) {
       ref={dialog}
       aria-labelledby="tour-title"
       className="fixed inset-0 m-0 size-full max-h-none max-w-none touch-none overflow-hidden bg-transparent text-sm text-popover-foreground outline-none backdrop:bg-transparent"
-      // Esc
-      onClose={() => {
-        answer("done");
-        stop();
-      }}
+      onClose={stop} // Esc
     >
       {view && (
         <>
@@ -242,14 +238,7 @@ function Guide({ place }: { place: Place }) {
             </div>
             <div className="flex shrink-0 items-center gap-2 px-4 pb-3">
               {next && (
-                <Button
-                  variant="ghost"
-                  className="-ml-2.5"
-                  onClick={() => {
-                    answer("done");
-                    stop();
-                  }}
-                >
+                <Button variant="ghost" className="-ml-2.5" onClick={stop}>
                   Skip
                 </Button>
               )}

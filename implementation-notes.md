@@ -143,8 +143,9 @@ the user opened, then writes one row.
 - The offer is part of the page and is there from the first moment, so nothing jumps. It shows even while
   "Which one is you?" is asked. The answer is kept in the browser as `product-tour`: `home` after the part
   on the list of groups, so that a group still offers the rest, and `done` after that. The old tour's
-  answer (`tour`) is ignored, so everyone is offered the new one once. **Skip**, Esc and **Not now** mean
-  `done` on either page: someone who said no is not asked again.
+  answer (`tour`) is ignored, so everyone is offered the new one once. Skipping
+  the part on the list of groups counts as having taken it, because a new user may only want to press New
+  group. **Not now** means `done` on either page.
 - Before signing in and while a group loads there is nothing to point at, so there is no Tour button.
 - The form dialogs still don't animate for people who ask for less motion.
 
