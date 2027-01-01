@@ -59,7 +59,8 @@ the user opened, then writes one row.
   `'unsafe-inline'`. Google doesn't publish a CSP for Picker; the list came from watching it load. Scripts from
   `apis.google.com` are limited to `/js/api.js` and `/_/scs/`, so that a page with injected HTML couldn't load others
   from there. The price: if Google moves them, choosing a file breaks until the policy is changed.
-- **Hosts:** Netlify, and Cloudflare Workers static assets with no Worker script (`wrangler.jsonc`). Both read
+- **Hosts:** the live site is on Cloudflare Workers static assets, with no Worker script (`wrangler.jsonc`). It was on
+  Netlify until December 2026, and `netlify.toml` still works. Both read
   `out/_headers`, but Cloudflare drops a line over 2,000 characters with only a warning, so the build stops first. Where
   they differ: Cloudflare redirects `/group.html` to `/group` (307, keeping the query), and doesn't correct `/GROUP`.
   Both make browsers check every file again on each visit, hashed ones too. Wrangler is a pinned `npx` command, because
@@ -314,9 +315,11 @@ the user opened, then writes one row.
 
 ## To check with real Google accounts
 
-The live site has a real Google client. These haven't been recorded as checked with it: everything above was tested
-against the fake. Google's real sign-in and Picker scripts were loaded with dummy credentials, which shows only that
-the CSP lets them load.
+**Checked on 2026-12-31** by the owner, at the Cloudflare address with the real Google client: signing in, opening a
+group, and staying signed in after a reload. The served pages are identical to the build, with no script added by the host.
+
+The rest hasn't been recorded as checked with real accounts: everything above was tested against the fake. Google's
+real sign-in and Picker scripts were loaded with dummy credentials, which shows only that the CSP lets them load.
 
 1. Sign in, refuse consent, close the window, and block pop-ups.
 2. Create a group. The Sheet has six tabs in order, opens on the notice, the notice's link works, and
@@ -334,7 +337,7 @@ the CSP lets them load.
    different account: the page starts over. Reload: still signed in, with no window from Google. Sign out, reload and
    sign in: Google asks which account.
 10. Rename and delete a group. A member who isn't the owner doesn't see Delete.
-11. On Netlify: `/group?id=…` opens directly, the security headers are present, and the build made no
+11. If the site is on Netlify: `/group?id=…` opens directly, the security headers are present, and the build made no
     functions. `NETLIFY_NEXT_PLUGIN_SKIP` is mentioned in only one Netlify article.
 12. Picker on a phone. Google documents a minimum width of 566 pixels, but its window measured 392 on a
     390 pixel screen in Chrome. What is inside it couldn't be seen with dummy credentials.

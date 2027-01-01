@@ -4,8 +4,7 @@ This sets up your own copy of Even Up, from nothing to a working site. You need:
 
 - a Google account, for the Google Cloud project
 - [Node.js](https://nodejs.org/) 22 or newer, and [Git](https://git-scm.com/)
-- a [Netlify](https://www.netlify.com/) or [Cloudflare](https://www.cloudflare.com/) account, or another host for static
-  files, to put it online
+- a free [Cloudflare](https://www.cloudflare.com/) account, or another host for static files, to put it online
 
 There is no server or database to run. See [Security and privacy](README.md#security-and-privacy) for what that
 does and doesn't protect.
@@ -13,14 +12,14 @@ does and doesn't protect.
 1. [Get the code](#1-get-the-code)
 2. [Set up Google Cloud](#2-set-up-google-cloud)
 3. [Run it on your computer](#3-run-it-on-your-computer)
-4. [Put it on Netlify](#4-put-it-on-netlify)
+4. [Put it online](#4-put-it-online)
 5. [Let other people in](#5-let-other-people-in)
 6. [Check that it works](#6-check-that-it-works)
 
 [When something doesn't work](#when-something-doesnt-work) lists what each wrong setting looks like.
 
-In the examples, replace `YOUR-SITE` with your site's name and `REPOSITORY-URL` with the address of this
-repository or your copy of it.
+In the examples, replace `YOUR-NAME` with your Cloudflare account's `workers.dev` name ([step 4](#4-put-it-online)) and
+`REPOSITORY-URL` with the address of this repository or your copy of it.
 
 ## 1. Get the code
 
@@ -30,7 +29,8 @@ cd even-up
 npm install
 ```
 
-To put it on Netlify later, you need a copy of the repository in your own GitHub, GitLab or Bitbucket account.
+To have your host build the site each time the code changes, you need a copy of the repository in your own GitHub or
+GitLab account. To deploy from your computer, you don't.
 
 ## 2. Set up Google Cloud
 
@@ -50,7 +50,7 @@ has its own list of website addresses, written differently:
 | Starts or ends with | Ends with `.apps.googleusercontent.com` | Starts with `AIza` |
 | Used for | Signing in | Google's window for choosing a shared file |
 | Its list of addresses is called | Authorized JavaScript origins | Website restrictions |
-| How to write an address there | `https://YOUR-SITE.netlify.app`, nothing after it | `https://YOUR-SITE.netlify.app/*`, ends in `/*` |
+| How to write an address there | `https://even-up.YOUR-NAME.workers.dev`, nothing after it | `https://even-up.YOUR-NAME.workers.dev/*`, ends in `/*` |
 | `https://docs.google.com/*` in the list | No | Yes, it is required |
 | Limited to one API | No such setting | Yes, **Google Picker API** only |
 
@@ -102,7 +102,7 @@ This is the value for **signing in**. It ends with `.apps.googleusercontent.com`
 
 1. Under **Google Auth Platform > Clients**, create a client of the type **Web application**.
 2. Under **Authorized JavaScript origins**, add `http://localhost:3000`. You add your site's address in
-   [step 4](#4-put-it-on-netlify).
+   [step 4](#4-put-it-online).
 3. Copy the **client ID** into `NEXT_PUBLIC_GOOGLE_CLIENT_ID`. If what you copied starts with `AIza`, it is the API
    key from step E, not this.
 
@@ -126,11 +126,11 @@ This is the value for **choosing a shared file**, and nothing else. It starts wi
 
    | Limit | Choose | Then add |
    | --- | --- | --- |
-   | **Application restrictions** | **Websites** | These three, each ending in `/*`:<br>`http://localhost:3000/*`<br>`https://docs.google.com/*`<br>`https://YOUR-SITE.netlify.app/*` |
+   | **Application restrictions** | **Websites** | These three, each ending in `/*`:<br>`http://localhost:3000/*`<br>`https://docs.google.com/*`<br>`https://even-up.YOUR-NAME.workers.dev/*` |
    | **API restrictions** | **Restrict key** | Only **Google Picker API** |
 
    Google's own file window runs on `docs.google.com`, so choosing a file fails without it. If you don't know your
-   site's address yet, leave the third one out and add it in [step 4](#4-put-it-on-netlify).
+   site's address yet, leave the third one out and add it in [step 4](#4-put-it-online).
 3. Save, and copy the key into `NEXT_PUBLIC_GOOGLE_API_KEY`. If what you copied ends with
    `.apps.googleusercontent.com`, it is the client ID, not this.
 4. Open the key again and check that both limits are there.
@@ -158,46 +158,35 @@ file, so your values stay out of the repository.
 
 The security headers are added by the build, so they aren't there when you run it this way.
 
-## 4. Put it on Netlify
+## 4. Put it online
 
-1. In Netlify, create a site from your copy of the repository. `netlify.toml` already has the build command, the
-   folder to publish (`out`) and the Node version.
-2. Add the three settings from [step 2](#2-set-up-google-cloud) as environment variables. They are built into the
-   site, so **deploy again after changing them**.
-3. Add your site's address in Google Cloud, in both places:
+Even Up is set up for Cloudflare Workers, which serves the site as plain files. There is no Worker script, so Cloudflare
+doesn't charge for visits or limit them. `wrangler.jsonc` has the name `even-up`, the folder (`out`) and how addresses work.
 
-   | Where | What to add |
-   | --- | --- |
-   | The **OAuth client**'s **Authorized JavaScript origins** ([step D](#d-create-the-client-id)) | `https://YOUR-SITE.netlify.app` |
-   | The **API key**'s **Websites** ([step E](#e-create-and-restrict-the-api-key)), which then has three | `https://YOUR-SITE.netlify.app/*` |
-
-   Do the same for your own domain, if you use one. Netlify's preview addresses are different sites to Google, so
-   signing in doesn't work there.
-
-The build also writes `out/_headers` with the security headers, including a Content-Security-Policy that allows
-only this site and the Google addresses it needs. From `apis.google.com` it allows only the two places that Google's
-file window loads its scripts from. It does allow inline styles, which Google's scripts and the app's own components
-use.
-
-On its free plan, Netlify adds a script for its own badge (`/.netlify/scripts/hud`) to every page. It isn't part of
-Even Up, and the policy lets it run because it comes from your site's address.
-
-**If Netlify stops the deploy because it found a secret,** see which value the deploy log names. If it is one of
-the three settings, it is a false alarm, because all three are public. Add that exact value to a Netlify
-environment variable called `SECRETS_SCAN_SMART_DETECTION_OMIT_VALUES`
-([Netlify's guide](https://docs.netlify.com/manage/security/secret-scanning/)). Don't turn scanning off, and don't
-mark the three settings as secret in Netlify.
-
-### Or on Cloudflare Workers
-
-Cloudflare can serve the same files instead. `wrangler.jsonc` already has the name `even-up`, the folder (`out`) and
-how addresses work. There is no Worker script, so visits are free and unlimited.
+### Choose the address
 
 1. [Create a Cloudflare account](https://dash.cloudflare.com/sign-up) and confirm your email address.
 2. Open **Workers & Pages** and look at **Your subdomain**. Your site's address will be
-   `https://even-up.YOUR-SUBDOMAIN.workers.dev`, so **this name is public**: if it contains your name or email address,
+   `https://even-up.YOUR-NAME.workers.dev`, so **this name is public**: if it gives away your own name or email address,
    press **Change** before you go on. Changing it later changes the site's address.
-3. Press **Create application**, choose GitHub or GitLab, and select your copy of the repository. Set:
+
+### Deploy it
+
+**From your computer.** Fill in `.env.local` first ([step 3](#3-run-it-on-your-computer)).
+
+```sh
+npx wrangler@4.177.0 login --device   # once
+npm run build
+npm run deploy
+```
+
+Wrangler is Cloudflare's tool. `login --device` shows a code and gives you 5 minutes to approve it, in a browser on any
+device. Without `--device`, or if you deploy before you sign in, you have about 2 minutes, and the page it opens works
+only in a browser on the same computer.
+
+**Or from your repository,** each time the code changes:
+
+1. In **Workers & Pages**, press **Create application**, choose GitHub or GitLab, and select your copy of the repository. Set:
 
    | Setting | Value |
    | --- | --- |
@@ -207,34 +196,62 @@ how addresses work. There is no Worker script, so visits are free and unlimited.
    | Build variables | The three settings from [step 2](#2-set-up-google-cloud) |
 
    The three settings must be **build** variables (later under **Settings > Build > Build variables and secrets**), not the
-   Worker's own **Variables and Secrets**. They are built into the site, so build again after changing them.
-4. Under **Settings > Build > Branch control**, turn off **Enable Preview Builds**. Google would refuse to sign anyone
+   Worker's own **Variables and Secrets**.
+2. Under **Settings > Build > Branch control**, turn off **Enable Preview Builds**. Google would refuse to sign anyone
    in at a preview's address.
-5. Add your site's address in Google Cloud, in both places:
 
-   | Where | What to add |
-   | --- | --- |
-   | The **OAuth client**'s **Authorized JavaScript origins** ([step D](#d-create-the-client-id)) | `https://even-up.YOUR-SUBDOMAIN.workers.dev` |
-   | The **API key**'s **Websites** ([step E](#e-create-and-restrict-the-api-key)) | `https://even-up.YOUR-SUBDOMAIN.workers.dev/*` |
+Either way the three settings are built into the site, so **build and deploy again after changing them**.
 
-To deploy from your computer instead, fill in `.env.local` ([step 3](#3-run-it-on-your-computer)) and run
-`npm run build && npm run deploy`. The first time, it opens Cloudflare's sign-in page.
+### Tell Google the address
 
-Cloudflare reads `out/_headers` too, but leaves out any line over 2,000 characters. The build stops if the
-Content-Security-Policy gets that long. Use your site's address wherever this guide has
-`https://YOUR-SITE.netlify.app`, and don't turn on Cloudflare's Web Analytics or Zaraz for it: they add scripts.
+Add it in Google Cloud, in both places:
+
+| Where | What to add |
+| --- | --- |
+| The **OAuth client**'s **Authorized JavaScript origins** ([step D](#d-create-the-client-id)) | `https://even-up.YOUR-NAME.workers.dev` |
+| The **API key**'s **Websites** ([step E](#e-create-and-restrict-the-api-key)), which then has three | `https://even-up.YOUR-NAME.workers.dev/*` |
+
+Do the same for your own domain, if you use one.
+
+### The security headers
+
+The build also writes `out/_headers` with the security headers, including a Content-Security-Policy that allows
+only this site and the Google addresses it needs. From `apis.google.com` it allows only the two places that Google's
+file window loads its scripts from. It does allow inline styles, which Google's scripts and the app's own components
+use. Cloudflare leaves out any line over 2,000 characters, so the build stops if the policy gets that long.
+
+The policy lets any script from your site's own address run, so don't turn on a host's extras that add one, such as
+Cloudflare's Web Analytics or Zaraz.
+
+### Or on Netlify
+
+Netlify works too. Create a site from your copy of the repository: `netlify.toml` already has the build command, the
+folder and the Node version. Add the three settings as environment variables, and use your `https://….netlify.app`
+address wherever this guide has `https://even-up.YOUR-NAME.workers.dev`. Know these first:
+
+- **Credits.** Its Free plan has 300 credits a month, and each production deploy uses 15
+  ([Netlify's list](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/)).
+  Visits use some too. When they run out, Netlify pauses all your sites.
+- **A badge.** On the Free plan, Netlify adds a script for its own badge (`/.netlify/scripts/hud`) to every page. It isn't
+  part of Even Up, and the policy lets it run because it comes from your site's address.
+- **Previews.** Its preview addresses are different sites to Google, so signing in doesn't work there.
+- **Secret scanning.** If Netlify stops the deploy because it found a secret, see which value the deploy log names. If it
+  is one of the three settings, it is a false alarm, because all three are public. Add that exact value to a Netlify
+  environment variable called `SECRETS_SCAN_SMART_DETECTION_OMIT_VALUES`
+  ([Netlify's guide](https://docs.netlify.com/manage/security/secret-scanning/)). Don't turn scanning off, and don't
+  mark the three settings as secret in Netlify.
 
 ### Another host
 
 Any host for static files can work. Run `npm run build` with the three settings in place and publish the `out`
-folder. The host must do two things that Netlify and Cloudflare Workers do by themselves:
+folder. The host must do two things that Cloudflare Workers and Netlify do by themselves:
 
 - open `out/group.html` for the address `/group`
 - send the headers in `out/_headers`. Many hosts ignore that file, and then the site runs **without** its
   Content-Security-Policy and other protections. Copy them into the host's own settings after each build,
   because the policy changes with the code.
 
-Use the host's address wherever this guide has `https://YOUR-SITE.netlify.app`. It must start with `https://`.
+Use the host's address wherever this guide has `https://even-up.YOUR-NAME.workers.dev`. It must start with `https://`.
 
 ## 5. Let other people in
 
@@ -260,7 +277,7 @@ Use the finished site, and a second Google account for the last two.
 2. Share the group with the second account. The email arrives.
 3. As the second account, open the link, press **Choose the file** and select the Sheet. The group opens. This is
    the only check that covers the API key and the project number.
-4. Look at the site's response headers, for example with `curl -I https://YOUR-SITE.netlify.app`. There should be
+4. Look at the site's response headers, for example with `curl -I https://even-up.YOUR-NAME.workers.dev`. There should be
    a `content-security-policy` line.
 
 ## When something doesn't work
@@ -287,15 +304,18 @@ Google's own wording changes, so look for the code or the general sense.
 | You have to sign in again after an hour, or in a new tab | Google's token lasts about an hour, and Even Up keeps it for one tab only | Expected |
 | You have to sign in again after every reload | The browser blocks site data, or its clock was set back | Allow site data for the site, and check the clock |
 | `npm run dev` stops because port 3000 is in use | Another program uses it | Stop that program. Another port wouldn't match the origin |
-| You changed a setting on Netlify and nothing happened | The settings are built into the site | Deploy again |
-| Netlify says it found a secret | Its scanner noticed the public API key | See [step 4](#4-put-it-on-netlify) |
+| You changed one of the three settings and nothing happened | They are built into the site | Build and deploy again |
+| "Timed out waiting for authorization code" when you deploy | Cloudflare's sign-in page wasn't approved within about 2 minutes, or was opened on another computer | Run `npx wrangler@4.177.0 login --device`, then deploy again ([step 4](#deploy-it)) |
+| The build stops and says `out/_headers` has a line that is too long | The Content-Security-Policy has outgrown Cloudflare's limit | Get the newest version of Even Up. Don't remove the check: without the policy the site is less protected |
+| Cloudflare's build says the name must match | The project in Cloudflare has another name than `name` in `wrangler.jsonc` | Make them the same |
+| Netlify says it found a secret | Its scanner noticed the public API key | See [On Netlify](#or-on-netlify) |
 
 ## Keeping it safe
 
 - Keep both limits on the API key (your websites, and only Google Picker API), and no wider scope than `drive.file`.
 - Protect the Google, hosting and repository accounts with two-step verification. Anyone who gets into them can
   change what your site does for everyone who uses it.
-- To get a newer version, pull the changes into your copy and let Netlify deploy it. Ask people to reload
-  Even Up afterwards.
+- To get a newer version, pull the changes into your copy. If your host builds from your repository, it deploys them by
+  itself. Otherwise run `npm install`, `npm run build` and `npm run deploy`. Ask people to reload Even Up afterwards.
 - Even Up writes nothing to your Google Cloud project. Each group is in the Drive of the person who created it,
   so you can't see, back up or recover other people's groups.

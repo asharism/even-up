@@ -1,4 +1,4 @@
-// Writes out/_headers, which Netlify and Cloudflare Workers both read. The Content-Security-Policy lists
+// Writes out/_headers, which Cloudflare Workers and Netlify both read. The Content-Security-Policy lists
 // a hash of every inline script Next.js put in the exported pages, so no other inline script can run.
 import { createHash } from "node:crypto";
 import { globSync, readFileSync, writeFileSync } from "node:fs";

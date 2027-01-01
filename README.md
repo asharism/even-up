@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://even-up-split.netlify.app"><strong>Open Even Up</strong></a>
+  <a href="https://even-up.asharism.workers.dev"><strong>Open Even Up</strong></a>
   &nbsp;·&nbsp; <a href="#what-you-can-do">Features</a>
   &nbsp;·&nbsp; <a href="#security-and-privacy">Security and privacy</a>
   &nbsp;·&nbsp; <a href="#self-hosting">Host it yourself</a>
@@ -203,14 +203,12 @@ straight from your browser to Google, and never to whoever runs the site.
 - **Google sees what Google normally sees.** Your groups are Google Sheets, so Google stores and handles everything in
   them under its own terms. Its sign-in script loads as soon as you open Even Up, and its
   file-choosing script when you open a shared group.
-- **The website's host sees normal visits,** such as your internet address and the address of the page you opened. For
-  a group, that address includes the ID of its file. The ID by itself gives nobody access, and the app never sends
+- **The website's host sees normal visits,** such as your internet address and the address of the page you opened. The
+  live site's host is Cloudflare Workers. For a group, that address includes the ID of its file. The ID by itself gives nobody access, and the app never sends
   your expenses to the host.
-- **The live site's host adds a script of its own.** Netlify, which hosts even-up-split.netlify.app, puts a script for
-  its badge (`/.netlify/scripts/hud`) on every page. It isn't part of Even Up, and Netlify decides what it does. It
-  comes from the site's own address, so the Content-Security-Policy lets it run.
 - **A script running on the page could read your sign-in,** and use it until it expires to reach the files Even Up can.
-  The rules above about which scripts may run are there to prevent that. They let in Google's and the host's.
+  The rules above about which scripts may run are there to prevent that. They let in Google's and any
+  that comes from the site's own address, so you also trust the host to serve Even Up unchanged.
 - **Closing a tab doesn't always erase the sign-in.** A tab you duplicate starts with a copy of it, and a browser may
   bring it back when you reopen a closed tab or restore a session. On a shared computer, sign out.
 - **Some things stay in this browser** (local storage): the theme you picked, whether the bar at the
@@ -246,7 +244,7 @@ straight from your browser to Google, and never to whoever runs the site.
 
 Even Up is a static website, so you can run your own copy with your own Google project. The
 **[self-hosting guide](SELF-HOSTING.md)** starts from nothing: the Google Cloud setup, each setting and where to
-find it, running it on your computer, putting it on Netlify, and what to do when something doesn't work.
+find it, running it on your computer, putting it on Cloudflare Workers, and what to do when something doesn't work.
 
 ## For developers
 
