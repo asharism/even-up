@@ -6,9 +6,11 @@ import { RECAP_AREA, RecapShare } from "@/components/recap-share";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { leaveDialogs } from "@/components/use-back";
 import { useGroup } from "@/components/use-group";
 import { useYou } from "@/components/use-you";
 import { formatDate, today } from "@/lib/dates";
+import { auth } from "@/lib/google/auth";
 import { formatCents } from "@/lib/money";
 import { buildRecap, countOf, defaultPeriod, type Period, type RecapCard } from "@/lib/recap";
 import { cn } from "@/lib/utils";
@@ -24,6 +26,18 @@ export function RecapPanel({
   finalFocus: () => HTMLElement | undefined;
 }) {
   const { group } = useGroup();
+  // The open panel is in the address, which outlasts a sign-out. It must not open for the next person.
+  useEffect(() => {
+    const session = auth.getSession();
+    return () => {
+      if (auth.getSession() === session || new URL(window.location.href).searchParams.get("panel") !== "recap") return;
+      void leaveDialogs().then(() => {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("panel");
+        window.history.replaceState(null, "", url);
+      });
+    };
+  }, []);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent finalFocus={finalFocus} initialFocus={() => document.getElementById("recap-cards")} className={RECAP_AREA}>

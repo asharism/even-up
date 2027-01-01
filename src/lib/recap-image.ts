@@ -8,6 +8,7 @@ export type ImageContent = {
   period: string;
   total: string;
   count: string;
+  held?: string;
   busiest?: string;
   myShare?: string;
   biggest?: { description: string; amount: string }[];
@@ -16,7 +17,7 @@ export type ImageContent = {
 /** Null when there is too little for a Recap. */
 export function imageContent(
   group: string,
-  { label, cards }: Recap,
+  { label, held, cards }: Recap,
   choices: { myShare: boolean; biggest: boolean },
 ): ImageContent | null {
   const find = <Id extends (typeof cards)[number]["id"]>(id: Id) =>
@@ -29,6 +30,7 @@ export function imageContent(
     period: label,
     total: formatCents(total.cents),
     count: countOf(total.count, "expense"),
+    ...(held > 0 && { held: `Not counting ${countOf(held, "expense")} on hold` }),
     ...(busiest && { busiest: `Busiest ${busiest.unit}: ${busiest.label}` }),
     ...(choices.myShare && total.yours !== null && { myShare: `My share: ${formatCents(total.yours)}` }),
     ...(choices.biggest && {
@@ -39,7 +41,7 @@ export function imageContent(
 
 /** All of it as text, for people who can't see the preview. */
 export const imageText = (c: ImageContent) =>
-  [c.group, c.period, c.total, c.count, c.busiest, c.myShare, ...(c.biggest ?? []).map((e) => `${e.description} ${e.amount}`)]
+  [c.group, c.period, c.total, c.count, c.held, c.busiest, c.myShare, ...(c.biggest ?? []).map((e) => `${e.description} ${e.amount}`)]
     .filter(Boolean)
     .join(", ");
 
@@ -84,8 +86,8 @@ export function drawImage(pen: Pen, content: ImageContent, family: string) {
   pen.fillRect(0, 0, width, height);
   if (!content.biggest) {
     // The two bars of the logo, very large, where the list would be.
-    bar(-120, height - 330, 860, 130, "rgb(255 255 255 / 0.07)");
-    bar(420, height - 150, 860, 130, "rgb(255 255 255 / 0.07)");
+    bar(-120, height - 275, 860, 130, "rgb(255 255 255 / 0.07)");
+    bar(420, height - 105, 860, 130, "rgb(255 255 255 / 0.07)");
   }
 
   bar(MARGIN, 92, 44, 12, "#fff");
@@ -99,7 +101,8 @@ export function drawImage(pen: Pen, content: ImageContent, family: string) {
   pen.font = `600 150px ${family}`;
   write(content.total, 510, Math.floor(150 * Math.min(1, (ROOM - 4) / pen.measureText(content.total).width)), { weight: 600 });
   write(`across ${content.count}`, 580, 44, { color: quiet });
-  let y = 690;
+  if (content.held) write(content.held, 628, 30, { color: quiet });
+  let y = content.held ? 714 : 690;
   for (const line of [content.busiest, content.myShare]) {
     if (!line) continue;
     write(line, y, 44, { weight: 500 });
