@@ -247,7 +247,8 @@ Google's own wording changes, so look for the code or the general sense.
 | The file window opens, but its list is empty | The group isn't shared with this Google account | Share it with this account, or sign in with the right one |
 | The right file is chosen, but the group still doesn't open | The project number is wrong, or belongs to another project than the client ID | Check [step A](#a-create-a-project), then deploy again |
 | People have to approve the app again every week | The app is in Testing | Expected. Publish it to end that ([step 5](#5-let-other-people-in)) |
-| You have to sign in again after an hour or a reload | Even Up never stores Google's token | Expected |
+| You have to sign in again after an hour, or in a new tab | Google's token lasts about an hour, and Even Up keeps it for one tab only | Expected |
+| You have to sign in again after every reload | The browser blocks site data, or its clock was set back | Allow site data for the site, and check the clock |
 | `npm run dev` stops because port 3000 is in use | Another program uses it | Stop that program. Another port wouldn't match the origin |
 | You changed a setting on Netlify and nothing happened | The settings are built into the site | Deploy again |
 | Netlify says it found a secret | Its scanner noticed the public API key | See [step 4](#4-put-it-on-netlify) |

@@ -52,7 +52,7 @@ the user opened, then writes one row.
   Google documents those as private to the app but doesn't say whether other users of the app see them.
 - **Invite link:** simply the group's address. If Google says the app can't open the file, the page
   offers Picker, limited to that file with `setFileIds`.
-- **Sign-in:** the token stays in memory. An expired one keeps the page and any open form as they are, for the
+- **Sign-in:** the token is kept for the tab; see "Keeping the sign-in". An expired one keeps the page and any open form as they are, for the
   same account only; see "Changing accounts and signing out".
 - **Delete** moves the file to the Drive trash and is offered only to people Google lets do that.
 - **CSP:** Next.js writes inline scripts, so the build adds a hash for each. Styles need
@@ -86,7 +86,7 @@ the user opened, then writes one row.
 - **The list of groups** reads up to 10 groups to say how to settle them, and reads one again only when
   Drive's modified time changes or this page saved to it. Google allows 60 reads a minute per person.
 - **Remembered on the device** (`device.ts`): which person is you and who paid last, per account and
-  group; that someone has signed in before; whether the rail is open; and whether the next sign-in should ask for an account. Never the token
+  group; that someone has signed in before; whether the rail is open; whether the next sign-in should ask for an account; and when someone last signed out. Never the token
   or an email address. While the account isn't known, who paid last is neither saved nor used.
 - **Notices** are a plain `role="status"`. Base UI's toast has `role="dialog"`, which would stop
   refreshing while it shows.
@@ -103,7 +103,7 @@ the user opened, then writes one row.
   link never contains it.
 - **From 768px, forms open at the right** and the list stays readable beside them. They are still modal: the
   checks for unsaved edits and for refreshing depend on that.
-- **Keeping the place:** a reload drops the sign-in and the group arrives late, so the browser can't restore
+- **Keeping the place:** after a reload the group arrives late, so the browser can't restore
   the scroll. `use-keep-place.ts` does, per group in sessionStorage. Opening a group from a list starts at the top.
 - **Back closes what is open first** (`use-back.ts`). Every form and question on top of the page has a history
   entry with the same address, so it works on phones too. A form with typed text asks before closing, and while it
@@ -136,6 +136,22 @@ the user opened, then writes one row.
   when it isn't this year. A screen reader hears the full date, after the description.
 - Payments and Settle up use two lines too: who pays, then whom. One line wrapped in odd places in a narrow
   column. Their names still wrap instead of shortening, because a viewer can't open a payment to read them.
+
+## Keeping the sign-in
+
+- The owner chose to stay signed in over a reload, knowing the price: any script running on the page can read the
+  token in `sessionStorage` (`google/kept-token.ts`). Before, it was only in memory.
+- It is kept with its expiry, when the person signed in, and the scope. Anything malformed, expired or for another
+  scope is removed on load. The expiry is a minute before Google's and is compared with the clock at every use, not
+  by a timer, so a computer that slept can't miss it. An expired token can stay in storage until that next use.
+- **A sign-out also stores its time** in `localStorage`, and a token from before it isn't restored. The message to
+  other tabs can't reach one that is closed or unloaded, and browsers bring `sessionStorage` back with such a tab.
+  If the clock is set back after a sign-out, reloading asks for a sign-in until it has caught up.
+- **Copies:** browsers copy `sessionStorage` into a duplicated tab, and into one a page opens with an opener. The
+  app's only such links, to Google Sheets, use `noreferrer`, which also means no opener.
+- **No flash:** the exported home page is the sign-in screen. An inline script hides it when a token is kept, and
+  `RequireSignIn` lifts that as soon as React has read the real state. React itself starts from "signed out", like
+  the exported page, so nothing mismatches.
 
 ## Changing accounts and signing out
 
@@ -307,7 +323,8 @@ the CSP lets them load.
 7. Only Even Up files appear in the list of groups.
 8. Two people edit the same expense: the second is refused. Two people add at once: both rows survive.
 9. Leave the page open for over an hour with a form half filled, then sign in again and save. Then the same with a
-   different account: the page starts over. Sign out, reload and sign in: Google asks which account.
+   different account: the page starts over. Reload: still signed in, with no window from Google. Sign out, reload and
+   sign in: Google asks which account.
 10. Rename and delete a group. A member who isn't the owner doesn't see Delete.
 11. On Netlify: `/group?id=…` opens directly, the security headers are present, and the build made no
     functions. `NETLIFY_NEXT_PLUGIN_SKIP` is mentioned in only one Netlify article.

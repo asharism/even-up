@@ -4,6 +4,7 @@ import { ThemeProvider } from "next-themes";
 import { GroupsProvider } from "@/components/use-groups";
 import { Notice } from "@/components/notice";
 import { Tour } from "@/components/tour";
+import { RESTORING_SCRIPT } from "@/lib/google/kept-token";
 import { RAIL_SCRIPT } from "@/lib/rail";
 import "./globals.css";
 
@@ -20,7 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body>
-        <script dangerouslySetInnerHTML={{ __html: RAIL_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: `${RAIL_SCRIPT};${RESTORING_SCRIPT}` }} />
         <ThemeProvider attribute="class" disableTransitionOnChange>
           <GroupsProvider>
             {children}
