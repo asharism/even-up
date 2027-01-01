@@ -43,6 +43,10 @@ export const imageText = (c: ImageContent) =>
     .filter(Boolean)
     .join(", ");
 
+/** The file, unless the switches have changed since: the old picture may have what was just turned off. */
+export const currentFile = <F>(made: { content: string; file: F } | null, content: string) =>
+  made?.content === content ? made.file : null;
+
 const WIDTH = 1080;
 const MARGIN = 88;
 const ROOM = WIDTH - 2 * MARGIN;
@@ -91,8 +95,9 @@ export function drawImage(pen: Pen, content: ImageContent, family: string) {
 
   write(content.group, 262, 68, { weight: 600 });
   write(content.period, 322, 40, { color: quiet });
-  // The longest possible total still fits on one line at this size.
-  write(content.total, 510, content.total.length > 11 ? 110 : 150, { weight: 600 });
+  // An amount gets smaller where it has to, and is never cut off.
+  pen.font = `600 150px ${family}`;
+  write(content.total, 510, Math.floor(150 * Math.min(1, (ROOM - 4) / pen.measureText(content.total).width)), { weight: 600 });
   write(`across ${content.count}`, 580, 44, { color: quiet });
   let y = 690;
   for (const line of [content.busiest, content.myShare]) {
@@ -104,7 +109,8 @@ export function drawImage(pen: Pen, content: ImageContent, family: string) {
     write("Biggest expenses", 870, 36, { color: quiet });
     content.biggest.forEach(({ description, amount }, i) => {
       const line = 944 + i * 76;
-      write(description, line, 44, { weight: 500, room: ROOM - 290 });
+      pen.font = `500 44px ${family}`;
+      write(description, line, 44, { weight: 500, room: ROOM - pen.measureText(amount).width - 40 });
       pen.textAlign = "right";
       write(amount, line, 44, { weight: 500, x: WIDTH - MARGIN });
       pen.textAlign = "left";

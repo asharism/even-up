@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildRecap } from "./recap";
-import { drawImage, imageContent, imageText } from "./recap-image";
+import { currentFile, drawImage, imageContent, imageText } from "./recap-image";
 import type { Expense } from "./store";
 
 const expense = (date: string, description: string, amountCents: number, yours: number): Expense => ({
@@ -26,15 +26,20 @@ const group = {
 const recap = (canEdit = true) => buildRecap({ ...group, canEdit }, "ana", "this-year", "2026-06-15");
 
 /** Every piece of text that reaches the picture. */
-function drawn(choices: { myShare: boolean; biggest: boolean }, canEdit = true, name = "Lake cabin") {
+function drawn(choices: { myShare: boolean; biggest: boolean }, canEdit = true, name = "Lake cabin", content = imageContent(name, recap(canEdit), choices)!) {
   const texts: string[] = [];
   const pen = {
     fillStyle: "", font: "", textAlign: "left" as CanvasTextAlign,
     fillRect: () => {}, beginPath: () => {}, roundRect: () => {}, fill: () => {},
-    measureText: (text: string) => ({ width: text.length * 20 }) as TextMetrics,
-    fillText: (text: string) => void texts.push(text),
+    // About as wide as the real font: 0.6 of its size for each character.
+    measureText(text: string) {
+      return { width: text.length * 0.6 * Number(/ (\d+)px/.exec(this.font)![1]) } as TextMetrics;
+    },
+    fillText(text: string) {
+      texts.push(text);
+      expect(this.measureText(text).width).toBeLessThanOrEqual(904); // between the margins
+    },
   };
-  const content = imageContent(name, recap(canEdit), choices)!;
   drawImage(pen, content, "Geist");
   expect(imageText(content)).toContain(content.total); // what a screen reader gets is the same content
   return texts;
@@ -68,8 +73,20 @@ describe("the picture of a recap", () => {
   it("shortens a long name instead of running off the edge", () => {
     const name = "The very long name of a trip that goes on and on for ever";
     const shown = drawn(off, true, name)[1];
-    expect(shown.length * 20).toBeLessThanOrEqual(1080);
     expect(shown).toMatch(/^The very long.*…$/);
+  });
+
+  it("never cuts off an amount, however long", () => {
+    const content = { ...imageContent("x", recap(), { myShare: false, biggest: true })!, total: "$1,888,888,888.88" };
+    content.biggest = [{ description: "A very long description of something big", amount: "$99,999,999.99" }];
+    const texts = drawn(off, true, "x", content);
+    expect(texts).toContain("$1,888,888,888.88");
+    expect(texts).toContain("$99,999,999.99");
+  });
+
+  it("isn't sent when it was made before a switch was turned off", () => {
+    expect(currentFile({ content: "with my share", file: "old" }, "without")).toBeNull();
+    expect(currentFile({ content: "without", file: "new" }, "without")).toBe("new");
   });
 
   it("isn't there when there is too little for a recap", () => {

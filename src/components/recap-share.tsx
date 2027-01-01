@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { useBack } from "@/components/use-back";
 import { useGroup } from "@/components/use-group";
 import type { Recap } from "@/lib/recap";
-import { drawImage, type ImageContent, imageContent, imageSize, imageText } from "@/lib/recap-image";
+import { currentFile, drawImage, type ImageContent, imageContent, imageSize, imageText } from "@/lib/recap-image";
 
 /** The Recap and this fill a phone, and are about as large on anything wider. */
 export const RECAP_AREA =
@@ -51,14 +51,15 @@ function Preview({ recap }: { recap: Recap }) {
   const [made, setMade] = useState<{ content: string; file: File } | null>(null);
   const content = JSON.stringify(imageContent(group.name, recap, { myShare, biggest }));
   const shown = JSON.parse(content) as ImageContent;
-  // After a switch the old one may still have what was just turned off, so it must not be sent.
-  const file = made?.content === content ? made.file : null;
+  const file = currentFile(made, content);
   const hasShare = recap.cards.some((c) => c.id === "total" && c.yours !== null);
 
   useEffect(() => {
     let current = true;
     const family = getComputedStyle(document.body).fontFamily;
-    void document.fonts.load(`600 40px ${family}`).then(() => {
+    // Only the first font: its fallback isn't on every device, and one that is missing fails the whole list.
+    const ready = document.fonts.load(`600 40px ${family.split(",")[0]}`).catch(() => {});
+    void ready.then(() => {
       const pen = canvas.current?.getContext("2d");
       if (!current || !pen) return;
       const what = JSON.parse(content) as ImageContent;
@@ -83,8 +84,8 @@ function Preview({ recap }: { recap: Recap }) {
   const canShare = problem === "" && file !== null && !!navigator.canShare?.({ files: [file] });
 
   return (
-    <>
-      <div className="min-h-0 flex-1 px-5 pt-4">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="min-h-60 flex-1 px-5 pt-4">
         <canvas ref={canvas} role="img" aria-label={`Preview: ${imageText(shown)}`} {...imageSize(shown)} className="mx-auto max-h-full max-w-full rounded-xl" />
       </div>
       <div className="flex shrink-0 flex-col gap-3 p-5">
@@ -95,7 +96,6 @@ function Preview({ recap }: { recap: Recap }) {
         </fieldset>
         {problem && <p role="alert">{problem}</p>}
         <Button
-          size="lg"
           disabled={!file}
           onClick={() => {
             if (!canShare) return download();
@@ -109,7 +109,7 @@ function Preview({ recap }: { recap: Recap }) {
           {canShare ? "Share" : "Download"}
         </Button>
       </div>
-    </>
+    </div>
   );
 }
 
