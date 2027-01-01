@@ -33,13 +33,25 @@ To put it on Netlify later, you need a copy of the repository in your own GitHub
 
 ## 2. Set up Google Cloud
 
-You need this once, in any Google account. It gives you three values:
+You need this once, in any Google account. It gives you three values. Tell them apart by how they look:
 
-| Setting | Value | From |
+| Setting | Value | Looks like | From |
+| --- | --- | --- | --- |
+| `NEXT_PUBLIC_GOOGLE_APP_ID` | Project number | `123456789012` | [Step A](#a-create-a-project) |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | OAuth client ID | `123456789012-abc123.apps.googleusercontent.com` | [Step D](#d-create-the-client-id) |
+| `NEXT_PUBLIC_GOOGLE_API_KEY` | API key | `AIza` and then 35 more characters | [Step E](#e-create-and-restrict-the-api-key) |
+
+**The client ID and the API key are two different things.** Google lists both on its **Credentials** page, and each
+has its own list of website addresses, written differently:
+
+| | OAuth client ID | API key |
 | --- | --- | --- |
-| `NEXT_PUBLIC_GOOGLE_APP_ID` | Project number, digits only | [Step A](#a-create-a-project) |
-| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Client ID, ends in `.apps.googleusercontent.com` | [Step D](#d-create-the-client-id) |
-| `NEXT_PUBLIC_GOOGLE_API_KEY` | API key | [Step E](#e-create-and-restrict-the-api-key) |
+| Starts or ends with | Ends with `.apps.googleusercontent.com` | Starts with `AIza` |
+| Used for | Signing in | Google's window for choosing a shared file |
+| Its list of addresses is called | Authorized JavaScript origins | Website restrictions |
+| How to write an address there | `https://YOUR-SITE.netlify.app`, nothing after it | `https://YOUR-SITE.netlify.app/*`, ends in `/*` |
+| `https://docs.google.com/*` in the list | No | Yes, it is required |
+| Limited to one API | No such setting | Yes, **Google Picker API** only |
 
 **None of these is a secret.** They are visible to anyone in the finished site, and that is how Google designed
 them. The restrictions in steps D and E are what protect them, so don't skip those. Google moves its menus now
@@ -85,10 +97,13 @@ This is the window where Google asks people for permission.
 
 ### D. Create the client ID
 
-1. Under **Clients**, create a client of the type **Web application**.
+This is the value for **signing in**. It ends with `.apps.googleusercontent.com`.
+
+1. Under **Google Auth Platform > Clients**, create a client of the type **Web application**.
 2. Under **Authorized JavaScript origins**, add `http://localhost:3000`. You add your site's address in
    [step 4](#4-put-it-on-netlify).
-3. Copy the **client ID**.
+3. Copy the **client ID** into `NEXT_PUBLIC_GOOGLE_CLIENT_ID`. If what you copied starts with `AIza`, it is the API
+   key from step E, not this.
 
 No redirect address is needed, and Even Up never uses the client secret. Don't put the secret anywhere in the
 project.
@@ -102,23 +117,28 @@ An origin is only the start of an address: `https`, the name, and a port if ther
 
 ### E. Create and restrict the API key
 
-The key is used for one thing: Google's window for choosing a shared file.
+This is the value for **choosing a shared file**, and nothing else. It starts with `AIza`.
 
-1. Under **APIs & Services > Credentials**, create an **API key**.
-2. Under **Application restrictions**, choose **Websites** and add:
-   - `http://localhost:3000/*`
-   - `https://docs.google.com/*`
+1. Under **APIs & Services > Credentials**, press **Create credentials > API key**. Don't open anything under
+   **OAuth 2.0 Client IDs** on that page: that is the client ID from step D.
+2. Open the new key and set **both limits**. A key needs the two together:
 
-   Google's file window runs on that last one and fails without it. You add your site in
-   [step 4](#4-put-it-on-netlify).
-3. Under **API restrictions**, choose **Restrict key** and select only **Google Picker API**.
-4. Save, and copy the key.
+   | Limit | Choose | Then add |
+   | --- | --- | --- |
+   | **Application restrictions** | **Websites** | These three, each ending in `/*`:<br>`http://localhost:3000/*`<br>`https://docs.google.com/*`<br>`https://YOUR-SITE.netlify.app/*` |
+   | **API restrictions** | **Restrict key** | Only **Google Picker API** |
 
-Unlike the origins in step D, these end in `/*`.
+   Google's own file window runs on `docs.google.com`, so choosing a file fails without it. If you don't know your
+   site's address yet, leave the third one out and add it in [step 4](#4-put-it-on-netlify).
+3. Save, and copy the key into `NEXT_PUBLIC_GOOGLE_API_KEY`. If what you copied ends with
+   `.apps.googleusercontent.com`, it is the client ID, not this.
+4. Open the key again and check that both limits are there.
+
+Don't select the Sheets or Drive API for the key. Even Up reaches those with the person's own sign-in, not with the key.
 
 > **If this is wrong:** signing in and your own groups work, but **Choose the file** opens a window with an error
-> such as "API developer key is invalid" or "403. That's an error." With no restrictions at all nothing looks
-> broken, but anyone could copy the key and use it as yours. Check that both restrictions were saved.
+> such as "API developer key is invalid" or "403. That's an error." With no limits at all nothing looks
+> broken, but anyone could copy the key and use it as yours.
 
 ## 3. Run it on your computer
 
@@ -147,15 +167,16 @@ The security headers are added by the build, so they aren't there when you run i
 
    | Where | What to add |
    | --- | --- |
-   | The client's **Authorized JavaScript origins** ([step D](#d-create-the-client-id)) | `https://YOUR-SITE.netlify.app` |
-   | The API key's **Websites** ([step E](#e-create-and-restrict-the-api-key)) | `https://YOUR-SITE.netlify.app/*` |
+   | The **OAuth client**'s **Authorized JavaScript origins** ([step D](#d-create-the-client-id)) | `https://YOUR-SITE.netlify.app` |
+   | The **API key**'s **Websites** ([step E](#e-create-and-restrict-the-api-key)), which then has three | `https://YOUR-SITE.netlify.app/*` |
 
    Do the same for your own domain, if you use one. Netlify's preview addresses are different sites to Google, so
    signing in doesn't work there.
 
 The build also writes `out/_headers` with the security headers, including a Content-Security-Policy that allows
-only this site and the Google addresses it needs. It does allow inline styles, which Google's scripts and the app's
-own components use.
+only this site and the Google addresses it needs. From `apis.google.com` it allows only the two places that Google's
+file window loads its scripts from. It does allow inline styles, which Google's scripts and the app's own components
+use.
 
 On its free plan, Netlify adds a script for its own badge (`/.netlify/scripts/hud`) to every page. It isn't part of
 Even Up, and the policy lets it run because it comes from your site's address.
@@ -176,7 +197,7 @@ folder. The host must do two things that Netlify does by itself:
   Content-Security-Policy and other protections. Copy them into the host's own settings after each build,
   because the policy changes with the code.
 
-Use the host's address in place of the Netlify one in both tables above. It must start with `https://`.
+Use the host's address wherever this guide has `https://YOUR-SITE.netlify.app`. It must start with `https://`.
 
 ## 5. Let other people in
 
@@ -214,14 +235,15 @@ Google's own wording changes, so look for the code or the general sense.
 | "Even Up isn't set up yet" and a list of settings | The client ID was missing when the site was built | Add the settings it lists, then restart `npm run dev` or deploy again |
 | "Opening shared groups isn't set up yet" | The API key or project number was missing when the site was built | The same, for the settings it names |
 | `origin_mismatch` in Google's window | The address in your browser isn't an Authorized JavaScript origin | Add it exactly, with no path or final `/` ([step D](#d-create-the-client-id)). Wait a few minutes |
-| `invalid_client` in Google's window | The client ID is wrong or was deleted | Copy it again, then deploy again |
+| `invalid_client` in Google's window | The client ID is wrong or was deleted, or the API key was put in its place | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` must end with `.apps.googleusercontent.com` ([step D](#d-create-the-client-id)). Copy it again, then deploy again |
 | `access_denied`, or access is blocked, in Google's window | The app is in Testing and this person isn't a test user | Add them, or publish the app ([step 5](#5-let-other-people-in)) |
 | "Even Up needs your permission to use its own files in Google Drive" | Permission was refused in Google's window | Sign in again and allow access |
 | "Google's sign-in window closed before you finished" | It was closed, perhaps after one of the errors above | Try again and read what Google's window says |
 | "Your browser blocked Google's sign-in window" | A pop-up blocker | Allow pop-ups for the site |
 | "Google sign-in didn't load" or "Google's file picker didn't load" | A content blocker, or no connection | Allow `accounts.google.com`, `apis.google.com` and `docs.google.com` |
 | "The Google Sheets API or Google Drive API is turned off for this app" | One of them isn't enabled in this project | Enable both ([step B](#b-turn-on-three-apis)) |
-| **Choose the file** shows "API developer key is invalid" or a 403 page | The key is wrong, Picker isn't enabled, or `https://docs.google.com/*` or your site is missing from the key's websites | Check [step B](#b-turn-on-three-apis) and [step E](#e-create-and-restrict-the-api-key) |
+| **Choose the file** shows "API developer key is invalid" or a 403 page | The key is wrong, or the client ID was put in its place; Picker isn't enabled; or `https://docs.google.com/*` or your site is missing from the key's websites | `NEXT_PUBLIC_GOOGLE_API_KEY` must start with `AIza`. Then check [step B](#b-turn-on-three-apis) and [step E](#e-create-and-restrict-the-api-key) |
+| "Google's file picker didn't load", or **Choose the file** does nothing, and the browser's console says a script from `apis.google.com` was blocked by the Content-Security-Policy | Google moved its file window's scripts | Get the newest version of Even Up. Otherwise, in `scripts/write-headers.mjs`, replace the two `https://apis.google.com/…` addresses with `https://apis.google.com` and deploy again |
 | The file window opens, but its list is empty | The group isn't shared with this Google account | Share it with this account, or sign in with the right one |
 | The right file is chosen, but the group still doesn't open | The project number is wrong, or belongs to another project than the client ID | Check [step A](#a-create-a-project), then deploy again |
 | People have to approve the app again every week | The app is in Testing | Expected. Publish it to end that ([step 5](#5-let-other-people-in)) |
@@ -232,7 +254,7 @@ Google's own wording changes, so look for the code or the general sense.
 
 ## Keeping it safe
 
-- Keep both restrictions on the API key, and no wider scope than `drive.file`.
+- Keep both limits on the API key (your websites, and only Google Picker API), and no wider scope than `drive.file`.
 - Protect the Google, Netlify and repository accounts with two-step verification. Anyone who gets into them can
   change what your site does for everyone who uses it.
 - To get a newer version, pull the changes into your copy and let Netlify deploy it. Ask people to reload

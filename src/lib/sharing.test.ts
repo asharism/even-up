@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeGoogle, type Fault, type FakeRequest } from "../../test/fake-google";
-import { auth, signIn } from "./google/auth";
-import { getAccountId } from "./google/api";
-import { changeRole, listAccess, removeAccess, shareGroup } from "./sharing";
+import { auth, signIn, signOut } from "./google/auth";
+import { getAccountId, isSamePerson } from "./google/api";
+import { changeRole, listAccess, otherWaysIn, removeAccess, shareGroup } from "./sharing";
 import { createGroup, loadGroup } from "./store";
 
 let google: FakeGoogle;
@@ -25,7 +25,7 @@ async function signInAs(user: string) {
       },
     },
   });
-  await signIn();
+  await signIn(isSamePerson);
 }
 
 beforeEach(async () => {
@@ -202,6 +202,66 @@ describe("sharing to view", () => {
     expect(google.requests.filter((r) => r.url.startsWith("https://sheets."))).toEqual([]);
     expect((await loadGroup(id)).members).toEqual([]);
   });
+});
+
+describe("the group's name in the invitation", () => {
+  const messageFor = async (name: string) => {
+    await shareGroup({ id, name }, BO, LINK, "writer");
+    return google.emails[0].message;
+  };
+
+  it("keeps an ordinary name, with its emoji", async () => {
+    expect(await messageFor("Ana's trip 👨‍👩‍👧 2.5 days")).toMatch(/^Join "Ana's trip 👨‍👩‍👧 2.5 days" on Even Up/);
+  });
+
+  // Any editor can rename the group, and the email goes out in the name of whoever invites next.
+  it.each(["Win at evil.example/prize", "https://evil", "Pay bo@evil", "evil。example", "evil\u200b.example", "evil\u200d.example", "evil\u2024com", "कुछ.भारत", "\n\u202e", "\u200b"])(
+    "leaves out a name that could be a link, or has nothing to read: %j",
+    async (name) => {
+      const message = await messageFor(name);
+      expect(message).toMatch(/^Join a group on Even Up/);
+      expect(message).not.toContain("evil");
+    },
+  );
+
+  it("can't be made to look like a message of its own", async () => {
+    const message = await messageFor(`Trip"\n\nYour account is locked.\u2028${"Call us now. ".repeat(20)}`);
+    const [first, second] = message.split("\n");
+    expect(first).toMatch(/^Join "Trip' Your account is locked\. Call us now\. [^"]*…" on Even Up/);
+    expect(first.length).toBeLessThan(180);
+    expect(second).toBe(LINK);
+  });
+});
+
+describe("access that isn't one person's", () => {
+  it("is named for what it is, so nobody takes a Google Group for a person", async () => {
+    await share();
+    expect(otherWaysIn(await listAccess(id))).toBeNull();
+    google.files.get(id)!.wideAccess = [
+      { id: "g", type: "group", role: "writer", emailAddress: "friends@example.com", displayName: "Friends" },
+      { id: "d", type: "domain", role: "reader", domain: "example.com" },
+      { id: "anyoneWithLink", type: "anyone", role: "reader" },
+    ];
+    const access = await listAccess(id);
+    expect(access.slice(2)).toMatchObject([
+      { label: "Everyone in the Google Group Friends", removable: true },
+      { label: "Everyone at example.com", removable: false },
+      { label: "Anyone with the Sheet's link", removable: false },
+    ]);
+    expect(otherWaysIn(access)).toBe(
+      "everyone in the Google Group Friends and everyone at example.com and anyone with the Sheet's link",
+    );
+  });
+});
+
+it("doesn't send an invitation as someone else who signed in meanwhile", async () => {
+  google.files.get(id)!.editors.add("cy@example.com");
+  google.files.get(id)!.opened.add("cy@example.com");
+  const inviting = share();
+  signOut();
+  await signInAs("cy@example.com");
+  await expect(inviting).rejects.toMatchObject({ kind: "signed-out" });
+  expect(google.emails).toEqual([]);
 });
 
 describe("who has access", () => {

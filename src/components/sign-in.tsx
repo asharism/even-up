@@ -1,8 +1,9 @@
 "use client";
 
 import { LogInIcon, SettingsIcon } from "lucide-react";
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { Fragment, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { AppFrame } from "@/components/app-frame";
+import { notify } from "@/components/notice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,10 +18,16 @@ import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { auth, type AuthStatus, loadSignIn, signIn } from "@/lib/google/auth";
 import { recall, remember } from "@/lib/device";
+import { getAccountId, isSamePerson } from "@/lib/google/api";
 import { config, missingConfig } from "@/lib/google/config";
 
 export function useAuthStatus(): AuthStatus {
   return useSyncExternalStore(auth.subscribe, auth.getStatus, () => "signed-out");
+}
+
+/** Changes when what is on screen stops belonging to whoever is signed in. */
+export function useSession(): number {
+  return useSyncExternalStore(auth.subscribe, auth.getSession, () => 0);
 }
 
 export function SignInButton({ children }: { children: ReactNode }) {
@@ -52,8 +59,12 @@ export function SignInButton({ children }: { children: ReactNode }) {
         disabled={library === "loading"}
         onClick={() => {
           setError("");
-          signIn().then(
-            () => remember("returning", "yes"),
+          signIn(isSamePerson).then(
+            (same) => {
+              remember("returning", "yes");
+              getAccountId().catch(() => {}); // known from now on, for when this session expires
+              if (!same) notify("The page started over, because you may have signed in with a different account.", false);
+            },
             (problem: Error) => setError(problem.message),
           );
         }}
@@ -81,9 +92,10 @@ export function SetupAlert() {
   );
 }
 
-/** Shows its children once someone has signed in, and keeps them when the session expires. */
+/** Shows its children once someone has signed in, and keeps them when the session expires, until someone else signs in. */
 export function RequireSignIn({ forGroup, children }: { forGroup?: boolean; children: ReactNode }) {
   const status = useAuthStatus();
+  const session = useSession();
   const returning = useSyncExternalStore(noChanges, () => recall("returning") !== null, () => false);
   if (!config.clientId) {
     return (
@@ -113,7 +125,7 @@ export function RequireSignIn({ forGroup, children }: { forGroup?: boolean; chil
     );
   }
   if (status !== "signed-out") {
-    return <>{children}</>;
+    return <Fragment key={session}>{children}</Fragment>;
   }
   return (
     <AppFrame back={forGroup} showGroups={false}>

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeGoogle, type FakeRequest } from "../../test/fake-google";
 import { directDebts, netBalances, simplifiedPayments } from "./balances";
 import { InputError } from "./errors";
-import { auth, signIn } from "./google/auth";
+import { isSamePerson } from "./google/api";
+import { auth, signIn, signOut } from "./google/auth";
 import { listAccess } from "./sharing";
 import * as store from "./store";
 import type { ExpenseForm } from "./validation";
@@ -28,7 +29,7 @@ async function signInAs(user: string) {
       },
     },
   });
-  await signIn();
+  await signIn(isSamePerson);
 }
 
 beforeEach(async () => {
@@ -584,5 +585,42 @@ describe("the Balances tab", () => {
     await store.removeMember(group, (await load()).members[2]);
     await store.writeBalancesTab(await load());
     expect(google.tab(group, "Balances").flat()).not.toContain("Cy");
+  });
+});
+
+describe("when someone else signs in while a save is on its way", () => {
+  const row = { id: "dinner" };
+  it.each([
+    ["a name", () => store.saveMember(group, "Dee", store.newRow())],
+    ["the group's first hold", () => store.setHold(group, true, { ...row, version: 1 })],
+  ])("never writes %s as them, though they could edit the group too", async (_, save) => {
+    const file = google.files.get(group)!;
+    file.editors.add("bo@example.com");
+    file.opened.add("bo@example.com");
+    await store.saveExpense(group, dinner(), row);
+    google.requests = [];
+    const saving = save();
+    signOut();
+    await signInAs("bo@example.com");
+    await expect(saving).rejects.toMatchObject({ kind: "signed-out" });
+    expect(google.requests.filter((r) => r.method !== "GET")).toEqual([]);
+  });
+});
+
+it("doesn't begin a hold for someone who signed out while the group was being read", async () => {
+  await store.saveExpense(group, dinner(), { id: "dinner" });
+  await store.setHold(group, true, { id: "dinner", version: 1 }); // column L is there from now on
+  const saving = store.setHold(group, false, { id: "dinner", version: 2 });
+  signOut();
+  await signInAs("ana@example.com");
+  google.requests = [];
+  await expect(saving).rejects.toMatchObject({ kind: "signed-out" });
+  expect(google.requests.filter((r) => r.method !== "GET")).toEqual([]);
+});
+
+describe("the group in the address", () => {
+  it("is used only if it can be one of Google's IDs, or the request would go somewhere else", () => {
+    expect(store.isGroupId("1AbC_d-9")).toBe(true);
+    for (const id of ["", ".", "..", "a/b", "a,b", "a?b", "a b", "a\n"]) expect(store.isGroupId(id)).toBe(false);
   });
 });

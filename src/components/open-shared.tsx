@@ -14,7 +14,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { FormError } from "@/components/form-parts";
 import { useSubmit } from "@/components/use-submit";
 import { AppError } from "@/lib/errors";
-import { signOut } from "@/lib/google/auth";
+import { changeAccount } from "@/lib/google/auth";
 import { pickFile } from "@/lib/google/picker";
 
 /** Where an invite link lands the first time: Google needs the user to choose the file once. */
@@ -49,7 +49,7 @@ export function OpenShared({ groupId, onOpened }: { groupId: string; onOpened: (
           {pending && <Spinner data-icon="inline-start" />}
           Choose the file
         </Button>
-        <Button variant="ghost" onClick={signOut}>
+        <Button variant="ghost" onClick={changeAccount}>
           Use another account
         </Button>
         <FormError errors={errors} />

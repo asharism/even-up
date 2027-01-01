@@ -122,7 +122,7 @@ function ExpenseForm({ expense }: Props) {
     description: expense?.description ?? "",
     amount: expense ? hundredthsToText(expense.amountCents) : "",
     date: expense?.date ?? today(),
-    payerId: expense?.payerId ?? defaultPayer(members, you, recall(payerKey(account, group.id))),
+    payerId: expense?.payerId ?? defaultPayer(members, you, account && recall(payerKey(account, group.id))),
   }));
   const [splitType, setSplitType] = useState<SplitType>(expense?.splitType ?? "equal");
   const [people, setPeople] = useState(() => initialPeople(members, expense));
@@ -174,7 +174,7 @@ function ExpenseForm({ expense }: Props) {
         submit(
           () => change(() => saveExpense(group.id, form, row)),
           () => {
-            if (!expense) remember(payerKey(account, group.id), fields.payerId);
+            if (!expense && account) remember(payerKey(account, group.id), fields.payerId);
             notify(expense ? "Expense saved" : "Expense added");
             close();
           },

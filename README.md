@@ -95,14 +95,20 @@ open is asked to reload.
 </p>
 
 Press **Share**, enter someone's Google email, and Google emails them an invite link. You can also
-copy the link and send it yourself; the link alone gives nobody access.
+copy the link and send it yourself. The link alone gives nobody access, unless someone has opened the Sheet to
+more people in Google Sheets.
 
 - **Can edit** lets them add and change expenses, payments and people.
 - **Can view** lets them see everything and change nothing. They are never part of a split, a balance or a
   payment, so don't add them under **People**.
 
-**Who has access** lists everyone who can open the group. You can switch someone between the two or remove
+**Who has access** lists who the group is shared with. You can switch someone between the two or remove
 them, but not the owner. People who can edit can do this too, unless the owner turned that off in Google Sheets.
+
+If the Sheet is also open to anyone with its link, to a whole organization or to a Google Group, the list says so.
+Someone you remove may then still get in that way, and Even Up tells you before you confirm. A Google Group is one
+entry: removing it removes all its members at once. Access for a link or an organization can only be changed in
+Google Sheets, under **Share**.
 
 The first time someone opens your invite, they sign in with the email you invited, press **Choose the file**
 and select the group's Sheet. Google asks for this once per person and group. After that, it is in their list.
@@ -153,8 +159,8 @@ straight from your browser to Google, and never to whoever runs the site.
 - **View only is enforced by Google.** People with Can view are Viewers of the Sheet itself. Google refuses
   their changes, whatever they do to the app.
 - **The page is restricted.** The site is sent with a Content-Security-Policy: only scripts from the site's own address
-  and Google's can run, and the page can connect only to this site and the Google services it needs. Other headers stop other
-  sites from showing Even Up inside theirs, and turn off the camera, microphone and location.
+  and Google's scripts for signing in and choosing a file can run, and the page can connect only to this site and the
+  Google services it needs. Other headers stop other sites from showing Even Up inside theirs, and turn off the camera, microphone and location.
 - **No analytics, ads or tracking** in Even Up's own code. Besides its own scripts, that code loads only Google's,
   for signing in and choosing a file.
 
@@ -165,8 +171,8 @@ straight from your browser to Google, and never to whoever runs the site.
   make sense are named and left out, but a believable false one is not caught.
 - **Anyone who can view can see everything,** and can usually copy or download the Sheet.
 - **Sharing set in Google Sheets counts too.** If you turn on access for "anyone with the link" or for a Google
-  Group there, people get whatever that allows, even if Even Up lists them as Can view. Even Up never turns that
-  on by itself.
+  Group there, people get whatever that allows, even if Even Up lists them as Can view or you removed them. Even Up
+  shows when a group is open like that, but not who gets in that way. It never turns that on by itself.
 - **Google sees what Google normally sees.** Your groups are Google Sheets, so Google stores and handles everything in
   them under its own terms. Its sign-in script loads as soon as you open Even Up, and its
   file-choosing script when you open a shared group.
@@ -177,10 +183,14 @@ straight from your browser to Google, and never to whoever runs the site.
   its badge (`/.netlify/scripts/hud`) on every page. It isn't part of Even Up, and Netlify decides what it does. It
   comes from the site's own address, so the Content-Security-Policy lets it run.
 - **Some things stay in this browser** (local storage): the theme you picked, that you have signed in before, that
-  you've seen the tour, and for each group which person is you and who paid last. Those last two are stored with
-  Google's ID for your account and the ID of the group's file. Never the token, your email address or your expenses.
+  you've seen the tour, whether to ask which Google account to use next time, and for each group which person is you
+  and who paid last. Those last two are stored with Google's ID for your account and the ID of the group's file, and
+  stay after you sign out. Never the token, your email address or your expenses.
   Each tab also remembers how far down each page you were, until you close it.
-  Clearing the site's data removes all of this.
+  Clearing the site's data removes all of this. Separately, the browser's own history may keep the names of groups you
+  opened and their addresses.
+- **Signing out covers this browser only.** It signs out every Even Up tab open in it, and the next sign-in asks which
+  Google account to use. (**Use another account**, on the page for opening a shared group, affects only that tab.) If the browser blocks site data, sign out in each tab. It doesn't sign you out of Google.
 - **Signing out doesn't withdraw the permission.** Even Up forgets the token, but to take the permission back
   remove Even Up from your Google Account's third-party connections.
 - **Deleted expenses stay in the Sheet,** marked as deleted, and Google keeps older versions of the file.
@@ -198,6 +208,8 @@ straight from your browser to Google, and never to whoever runs the site.
   Don't use CSV: it saves only one tab.
 - Deleting a group moves its Sheet to the creator's Drive trash.
 - Signing in lasts about an hour and ends when the page is reloaded, because the app never stores Google's token.
+  When the hour is up, sign in again with the same account and what you were typing is still there. With a different
+  account, the page starts over, so nothing is saved in the wrong person's name.
 
 ## Self-hosting
 

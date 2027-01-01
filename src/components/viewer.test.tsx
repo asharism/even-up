@@ -4,9 +4,10 @@ import { ExpenseBody } from "@/components/expense-dialog";
 import { GroupView } from "@/components/group-view";
 import { HomeView } from "@/components/home-view";
 import { PeopleBody } from "@/components/members-card";
-import { ShareBody } from "@/components/share-card";
+import { AccessList, removalText, ShareBody } from "@/components/share-card";
 import { GroupsContext } from "@/components/use-groups";
 import { GroupContext } from "@/components/use-group";
+import type { Access } from "@/lib/sharing";
 import type { Group } from "@/lib/store";
 import { type Place, presentSteps, type TargetId, tourSteps } from "@/lib/tour";
 
@@ -260,5 +261,37 @@ describe("what the tour points at", () => {
       ["people", "add-expense", "share", "sheet"],
     );
     expect(stepsOn(render({ ...people, canEdit: false }), group(false, true))).toEqual(["viewer", "sheet"]);
+  });
+});
+
+describe("what Share promises about access", () => {
+  const person: Access = { id: "bo", type: "user", label: "Bo", email: "bo@example.com", role: "Can edit", removable: true, access: "edit" };
+  const friends: Access = { ...person, id: "g", type: "group", label: "Everyone in the Google Group Friends" };
+  const link: Access = { ...person, id: "any", type: "anyone", label: "Anyone with the link", email: undefined };
+  const list = (access: Access[]) =>
+    render({ ...groupBase, canEdit: true }, <AccessList access={access} onChanged={async () => {}} />);
+
+  it("says the link gives nobody access only while that is true", () => {
+    expect(list([person])).toContain("The link alone gives nobody access");
+    const open = list([person, link]);
+    expect(open).not.toContain("gives nobody access");
+    expect(open).toContain("also open to anyone with the link");
+  });
+
+  it("doesn't promise that someone is out while they may have another way in", () => {
+    expect(removalText(person, [person])).toContain("won't be able to open");
+    expect(removalText(person, [person, friends])).not.toContain("won't be able to open");
+  });
+
+  it("sends people to Google Sheets only for what can't be changed in the list", () => {
+    expect(list([person, friends])).not.toContain("open the Sheet");
+    expect(removalText(person, [person, friends])).not.toContain("open the Sheet");
+    expect(list([person, friends, link])).toContain("open the Sheet");
+    expect(removalText(person, [person, link])).toContain("open the Sheet");
+  });
+
+  it("says that a Google Group is more than one person, before all of them lose access", () => {
+    expect(removalText(friends, [person, friends])).toContain("whole Google Group");
+    expect(list([person, friends])).toContain("Remove access for everyone in the Google Group Friends");
   });
 });

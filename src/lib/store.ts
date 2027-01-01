@@ -3,6 +3,7 @@ import { netBalances, type Net } from "./balances";
 import { AppError, GoogleError, InputError } from "./errors";
 import * as api from "./google/api";
 import type { Cell } from "./google/api";
+import { sameSession } from "./google/auth";
 import { formatCents } from "./money";
 import {
   columns,
@@ -30,7 +31,7 @@ import {
 } from "./validation";
 import { heldNote } from "./you";
 
-export type { BadRow, Expense, Member, Payment } from "./sheet-format";
+export type { Expense, Member, Payment } from "./sheet-format";
 export type Group = GroupData & { id: string; name: string; canEdit: boolean; canDelete: boolean; canShare: boolean };
 export type GroupSummary = { id: string; name: string; shared: boolean; canEdit: boolean; modifiedTime?: string };
 
@@ -42,6 +43,9 @@ export type GroupSummary = { id: string; name: string; shared: boolean; canEdit:
 export type RowRef = { id: string; version?: number };
 
 export const newRow = (): RowRef => ({ id: crypto.randomUUID() });
+
+/** Google's IDs are letters, digits, - and _. Others, such as "..", would make a different Google address. */
+export const isGroupId = (id: string) => /^[\w-]+$/.test(id);
 
 /** Links to the notice tab, so that is what people see first. */
 export const sheetUrl = (groupId: string) =>
@@ -149,6 +153,7 @@ async function writeRow(
   build: (fresh: GroupData, current: Cell[]) => Cell[],
   deleted = false,
 ) {
+  const checkSession = sameSession();
   standings.delete(groupId);
   const fresh = await readData(groupId);
   const matches = fresh.rows[tab].get(ref.id) ?? [];
@@ -179,6 +184,7 @@ async function writeRow(
     }
   }
 
+  checkSession();
   try {
     if (current) {
       const row = rowFor(base + 1);
@@ -245,6 +251,7 @@ export const deleteExpense = (groupId: string, ref: Required<RowRef>) => deleteR
 
 /** What is on hold stays in the list but counts for nothing until it is taken off. */
 export async function setHold(groupId: string, onHold: boolean, ref: Required<RowRef>) {
+  const checkSession = sameSession();
   const { holdColumn } = await readData(groupId);
   if (holdColumn === "in the way") {
     throw new AppError(
@@ -252,8 +259,12 @@ export async function setHold(groupId: string, onHold: boolean, ref: Required<Ro
     );
   }
   if (holdColumn === "missing") {
-    for (const { range, values } of START_HOLDS) await api.writeRange(groupId, range, values);
+    for (const { range, values } of START_HOLDS) {
+      checkSession();
+      await api.writeRange(groupId, range, values);
+    }
   }
+  checkSession();
   // The hold is the last cell of the row as it was just read.
   await writeRow(groupId, "expenses", ref, (_, current) => [...current.slice(0, -1), onHold]);
 }

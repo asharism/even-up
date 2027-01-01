@@ -25,6 +25,8 @@ import {
   type Access,
   changeRole,
   listAccess,
+  midSentence,
+  otherWaysIn,
   removeAccess,
   type Role,
   shareGroup,
@@ -176,13 +178,7 @@ function Invite({ link }: { link: string }) {
         <h3 id="access" tabIndex={-1} className="font-medium outline-none">
           Who has access
         </h3>
-        {access && (
-          <ul className="flex flex-col divide-y">
-            {access.map((entry) => (
-              <AccessRow key={entry.id} entry={entry} onChanged={reload} />
-            ))}
-          </ul>
-        )}
+        {access && <AccessList access={access} onChanged={reload} />}
         {error && (
           <div className="flex flex-col items-start gap-2">
             <p className="text-muted-foreground">{error.message}</p>
@@ -197,15 +193,61 @@ function Invite({ link }: { link: string }) {
   );
 }
 
+/** A Google Group has its own row here; the rest can only be changed in Google Sheets. */
+const howToClose = (access: Access[]) =>
+  access.some((a) => a.type === "anyone" || a.type === "domain")
+    ? "open the Sheet and use Share there"
+    : "use the Google Group's own row in this list";
+
+export function AccessList({ access, onChanged }: { access: Access[]; onChanged: () => Promise<unknown> }) {
+  const open = otherWaysIn(access);
+  return (
+    <>
+      <p className="text-muted-foreground">
+        {open
+          ? `This group is also open to ${open}, whether or not they are named here. To change that, ${howToClose(access)}.`
+          : "Only these people can open the group. The link alone gives nobody access."}
+      </p>
+      <ul className="flex flex-col divide-y">
+        {access.map((entry) => (
+          <AccessRow
+            key={entry.id}
+            entry={entry}
+            all={access}
+            onChanged={onChanged}
+          />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** What removing `entry` does, when `all` is everything in the list. */
+export function removalText(entry: Access, all: Access[]): string {
+  const others = all.filter((a) => a !== entry);
+  const stillOpen = otherWaysIn(others);
+  const kept = "Names, expenses and payments stay in the group.";
+  if (entry.type === "group") {
+    return `This removes the whole Google Group, not one person. Its members lose access unless they have it in another way${stillOpen ? `: this group is also open to ${stillOpen}` : ""}. ${kept}`;
+  }
+  return stillOpen
+    ? `They may still get in, because this group is also open to ${stillOpen}. To stop that, ${howToClose(others)}. ${kept}`
+    : `They won't be able to open this group any more. ${kept}`;
+}
+
 function AccessRow({
   entry,
+  all,
   onChanged,
 }: {
   entry: Access;
+  all: Access[];
   onChanged: () => Promise<unknown>;
 }) {
   const { group, account, refresh } = useGroup();
   const { id, label, email, role, access } = entry;
+  const name = entry.type === "user" ? (email ?? label) : label;
+  const who = entry.type === "user" ? name : midSentence(name);
   const mine = id === account; // unknown without an account, and then nobody can be changed
   const [pending, setPending] = useState(false);
   const [rowError, setRowError] = useState("");
@@ -217,7 +259,7 @@ function AccessRow({
     try {
       await changeRole(group.id, id, next);
       await onChanged();
-      notify(`${email ?? label} can now ${next === "reader" ? "only view" : "edit"}`);
+      notify(`${name}: now ${next === "reader" ? "Can view" : "Can edit"}`);
     } catch (err) {
       void refresh();
       setRowError(err instanceof Error ? err.message : "Something went wrong.");
@@ -236,7 +278,7 @@ function AccessRow({
               size="sm"
               aria-busy={pending}
               className="shrink-0"
-              aria-label={`Change what ${email ?? label} can do, now ${role}`}
+              aria-label={`Change what ${who} can do, now ${role}`}
             />
           }
         >
@@ -270,8 +312,8 @@ function AccessRow({
         {roleControl}
         {entry.removable && account && !mine && (
           <DeleteDialog
-            title={`Remove access for ${email ?? label}?`}
-            description="They won't be able to open this group any more. Their name, expenses and payments stay in it."
+            title={`Remove access for ${who}?`}
+            description={removalText(entry, all)}
             confirmLabel="Remove access"
             action={async () => {
               try {
@@ -286,7 +328,7 @@ function AccessRow({
               notify("Access removed");
               document.getElementById("access")?.focus(); // the row that had focus is gone
             }}
-            trigger={<Button variant="ghost" size="icon-sm" aria-label={`Remove access for ${email ?? label}`} />}
+            trigger={<Button variant="ghost" size="icon-sm" aria-label={`Remove access for ${who}`} />}
           >
             <XIcon />
           </DeleteDialog>
