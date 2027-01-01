@@ -7,6 +7,7 @@ export type TargetId =
   | "people"
   | "add-expense"
   | "first-expense"
+  | "recap"
   | "balances"
   | "settle"
   | "record"
@@ -76,6 +77,12 @@ export function tourSteps(place: Place): Step[] {
         title: "Where the data lives",
         text: "This group is a Google Sheet in the Drive of whoever created it. You can open it from here and look at it too.",
       },
+      {
+        id: "recap",
+        targets: ["recap"],
+        title: "Recap",
+        text: "The biggest expenses, the busiest month and more, for a year or for all time.",
+      },
       BALANCES,
       {
         id: "settle",
@@ -130,6 +137,12 @@ export function tourSteps(place: Place): Step[] {
       targets: ["share", "share-link"],
       title: "Where your data lives",
       text: `This group is a Google Sheet in the Drive of whoever created it, and you can open it from here. Look at it whenever you like, but make changes in Even Up, not in the Sheet, or the balances can break.${place.empty ? again : ""}`,
+    },
+    {
+      id: "recap",
+      targets: ["recap"],
+      title: "Recap",
+      text: "The biggest expenses with your part of each, what you covered and more, for a year or for all time. At its end you can share a summary as a picture.",
     },
     BALANCES,
     { id: "settle", targets: ["settle"], title: "Settle up", text: WAYS },

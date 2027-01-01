@@ -242,6 +242,25 @@ the user opened, then writes one row.
 - Holding acts at once, so it is off while the form has unsaved changes.
 - **Not done:** a reason, who placed the hold and when, holds on payments, and a filter for held expenses.
 
+## The Recap
+
+- `src/lib/recap.ts` decides everything, and the components only show it. Whether someone may see personal cards
+  is decided in there too, from the group's `canEdit` and its members, so no view can forget it.
+- **Period:** the expense date. "Under a year" and "under 3 months" are measured from the first to the last counted
+  expense. All time shows the dates it covers. Expenses dated later this year count, as they do in the balances.
+- **Busiest** is by amount, not by number of expenses. Quiet months or days in between are in the chart as gaps.
+- **Biggest:** between equal amounts the newest comes first. **What keeps coming up:** at most 5, most often first,
+  spelled as in the newest one.
+- The note about expenses on hold counts those in the period. On the card for today it counts all of them, like the
+  group page. Rows that need fixing are mentioned too.
+- Cards are a native scroll-snap row, so swiping is the browser's own. Cards out of view are `inert`, or Tab and
+  screen readers would wander into them. Back and Next use `aria-disabled` at the ends to keep the focus.
+- **The picture** gets its content from `imageContent` in `src/lib/recap-image.ts` and nothing else, so a detail that
+  is off can't be drawn. It is always olive, whatever the theme. It doesn't mention expenses on hold.
+- The file is made right after each switch, because Safari only shares directly after a tap. Until it matches the
+  switches the button is off, so an older picture with more in it can't be sent.
+- The preview is the canvas itself: the Content-Security-Policy allows no `blob:` images, and needed no change.
+
 ## The olive accent
 
 - The colors are the shadcn variables in `globals.css`: `--primary` is the accent, `--ring` a different
@@ -292,3 +311,4 @@ the CSP lets them load.
 16. Remove someone's access: they can no longer open the group.
 17. Put an expense on hold in a group made before holds: column L gets its heading, About says 2, and the
     Balances tab leaves the expense out.
+18. Share a Recap's picture from an iPhone and an Android phone: the share sheet opens, and the picture arrives.
