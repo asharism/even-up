@@ -5,6 +5,14 @@
 @custom-variant dark (&:is(.dark *));
 /* Small phones, and any phone on its side. */
 @custom-variant short (@media (max-height: 42rem));
+/* A wide screen with the rail showing only icons. See lib/rail.ts. */
+@custom-variant folded {
+  @media (width >= 64rem) {
+    &:is(:root:not([data-rail="open"]) *) {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --color-background: var(--background);

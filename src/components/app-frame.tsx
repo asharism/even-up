@@ -1,16 +1,19 @@
 "use client";
 
-import { ArrowLeftIcon, EyeIcon, LayoutGridIcon, PlusIcon } from "lucide-react";
+import { ArrowLeftIcon, EyeIcon, LayoutGridIcon, PanelLeftIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode } from "react";
-import { AccountMenu } from "@/components/account-menu";
+import { type ReactNode, useSyncExternalStore } from "react";
 import { EvenUpLogo } from "@/components/logo";
 import { NewGroupButton } from "@/components/new-group-button";
+import { RailTip } from "@/components/rail-tip";
+import { SettingsMenu } from "@/components/settings-menu";
 import { TourButton } from "@/components/tour";
 import { forgetPlace } from "@/components/use-keep-place";
 import { useAuthStatus } from "@/components/sign-in";
 import { useGroups } from "@/components/use-groups";
 import { Button } from "@/components/ui/button";
+import { onRemember } from "@/lib/device";
+import { initials, railOpen, setRail } from "@/lib/rail";
 
 type Props = {
   /** In-group links for the slim rail (md) and nested under the open group at lg. */
@@ -49,13 +52,14 @@ export function AppFrame({
   }
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[4.75rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)] min-[112.5rem]:grid-cols-[17rem_minmax(0,1fr)]">
+    <div className="min-h-dvh md:grid md:grid-cols-[4.75rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)] min-[112.5rem]:grid-cols-[17rem_minmax(0,1fr)] folded:grid-cols-[4rem_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-sidebar md:flex">
-        <div className="flex h-14 items-center p-2 lg:px-3">
-          <EvenUpLogo showWord={false} className="mx-auto justify-center lg:hidden pointer-coarse:min-w-11" />
-          <EvenUpLogo className="hidden px-1 lg:flex" />
+        <div className="flex h-14 shrink-0 items-center p-2 lg:justify-between lg:px-3 folded:h-auto folded:flex-col folded:gap-2 folded:pt-4">
+          <EvenUpLogo showWord={false} className="mx-auto justify-center lg:hidden folded:flex pointer-coarse:min-w-11" />
+          <EvenUpLogo className="hidden px-1 lg:flex folded:hidden" />
+          <RailToggle />
         </div>
-        <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
+        <div className="relative flex flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
           {signedIn && groupNav && (
             <nav aria-label="This group" className="flex flex-col gap-0.5 lg:hidden">
               <Link
@@ -74,71 +78,74 @@ export function AppFrame({
             <nav aria-label="Groups" className="hidden flex-col gap-1 lg:flex">
               {showGroups ? (
                 <>
-                  <div className="flex items-center justify-between gap-1 px-2 py-1">
-                    <span className="text-xs font-medium text-muted-foreground">Groups</span>
+                  <div className="flex items-center justify-between gap-1 px-2 py-1 folded:justify-center folded:px-0">
+                    <span className="text-xs font-medium text-muted-foreground folded:sr-only">Groups</span>
                     <NewGroupButton
                       trigger={
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                          aria-label="New group"
+                        <RailTip
+                          label="New group"
+                          render={
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                              aria-label="New group"
+                            />
+                          }
                         />
                       }
                     >
                       <PlusIcon />
                     </NewGroupButton>
                   </div>
-                  <Link
-                    href="/"
-                    className="flex items-center rounded-md px-2 py-1.5 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:min-h-11"
-                    aria-current={!currentId ? "page" : undefined}
-                  >
-                    All groups
-                  </Link>
+                  <AllGroups current={!currentId} />
                   <ul className="flex flex-col gap-0.5">
                     {railGroups.map((g) => (
                       <li key={g.id}>
                         {g.id === currentId ? (
                           <div className="flex flex-col gap-0.5">
-                            <span
-                              aria-current="page"
-                              className="flex min-h-9 items-center gap-2 rounded-md bg-sidebar-accent px-2 py-1 text-sm font-medium"
+                            <RailTip
+                              label={tipFor(g)}
+                              render={
+                                <span
+                                  aria-current="page"
+                                  className="flex min-h-9 items-center gap-2 rounded-md bg-sidebar-accent px-2 py-1 text-sm font-medium folded:justify-center folded:px-0"
+                                />
+                              }
                             >
                               <GroupRow group={g} />
-                            </span>
+                            </RailTip>
                             {groupNav && (
                               <div className="flex flex-col gap-0.5 pb-1">{groupNav}</div>
                             )}
                           </div>
                         ) : (
-                          <Link
-                            href={`/group?id=${g.id}`}
-                            onClick={() => forgetPlace(g.id)}
-                            className="flex min-h-9 items-center gap-2 rounded-md px-2 py-1 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:min-h-11"
+                          <RailTip
+                            label={tipFor(g)}
+                            render={
+                              <Link
+                                href={`/group?id=${g.id}`}
+                                onClick={() => forgetPlace(g.id)}
+                                className="flex min-h-9 items-center gap-2 rounded-md px-2 py-1 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:min-h-11 folded:justify-center folded:px-0"
+                              />
+                            }
                           >
                             <GroupRow group={g} />
-                          </Link>
+                          </RailTip>
                         )}
                       </li>
                     ))}
                   </ul>
                 </>
               ) : (
-                <Link
-                  href="/"
-                  className="flex items-center rounded-md px-2 py-1.5 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:min-h-11"
-                  aria-current="page"
-                >
-                  All groups
-                </Link>
+                <AllGroups current />
               )}
             </nav>
           )}
         </div>
         <div className="mt-auto flex flex-col gap-1 border-t p-2 max-lg:items-center">
           <TourButton variant="rail" />
-          <AccountMenu variant="rail" />
+          <SettingsMenu variant="rail" />
         </div>
       </aside>
 
@@ -157,7 +164,7 @@ export function AppFrame({
           )}
           <div className="flex items-center gap-1">
             <TourButton variant="phone" />
-            <AccountMenu />
+            <SettingsMenu />
           </div>
         </div>
         <main className="mx-auto flex w-full max-w-[76rem] min-[112.5rem]:max-w-[86rem] flex-col gap-8 px-4 py-6 max-md:pb-28 md:px-8 md:py-8 lg:px-10">
@@ -173,13 +180,57 @@ export function AppFrame({
   );
 }
 
+function RailToggle() {
+  const open = useSyncExternalStore(onRemember, railOpen, () => false);
+  return (
+    <RailTip
+      label="Expand sidebar"
+      render={
+        <Button
+          variant="ghost"
+          size="icon"
+          className="hidden lg:inline-flex"
+          aria-label="Sidebar"
+          aria-expanded={open}
+          onClick={() => setRail(!open)}
+        />
+      }
+    >
+      <PanelLeftIcon className="size-5" />
+    </RailTip>
+  );
+}
+
+function AllGroups({ current }: { current: boolean }) {
+  return (
+    <RailTip
+      label="All groups"
+      render={
+        <Link
+          href="/"
+          className="flex items-center rounded-md px-2 py-1.5 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:min-h-11 folded:min-h-9 folded:justify-center folded:px-0"
+          aria-current={current ? "page" : undefined}
+        />
+      }
+    >
+      <LayoutGridIcon className="hidden size-5 folded:block" aria-hidden="true" />
+      <span className="folded:sr-only">All groups</span>
+    </RailTip>
+  );
+}
+
+const tipFor = (group: { name: string; canEdit: boolean }) => (group.canEdit ? group.name : `${group.name}, view only`);
+
 function GroupRow({ group }: { group: { name: string; canEdit: boolean } }) {
   return (
     <>
-      <span className="min-w-0 flex-1 truncate">{group.name}</span>
+      <span aria-hidden="true" className="hidden text-xs font-semibold folded:block">
+        {initials(group.name)}
+      </span>
+      <span className="min-w-0 flex-1 truncate folded:sr-only">{group.name}</span>
       {!group.canEdit && (
         <>
-          <EyeIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <EyeIcon className="size-3.5 shrink-0 text-muted-foreground folded:hidden" aria-hidden="true" />
           <span className="sr-only">View only</span>
         </>
       )}

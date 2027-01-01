@@ -2,7 +2,8 @@
 
 import { CircleHelpIcon } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { railButton } from "@/components/account-menu";
+import { RailTip } from "@/components/rail-tip";
+import { railButton } from "@/components/settings-menu";
 import { Button } from "@/components/ui/button";
 import { onRemember, recall, remember } from "@/lib/device";
 import { type Place, presentSteps, stayOn, type Step, type TargetId, tourSteps } from "@/lib/tour";
@@ -62,15 +63,20 @@ const usePlace = () => useSyncExternalStore(subscribe, () => place, () => null);
 export function TourButton({ variant }: { variant: "rail" | "phone" }) {
   if (!usePlace()) return null;
   return (
-    <Button
-      data-tour-button
-      variant="ghost"
-      className={cn("pointer-coarse:min-h-11", variant === "rail" && railButton)}
-      onClick={(e) => start(e.currentTarget)}
+    <RailTip
+      label="Tour"
+      render={
+        <Button
+          data-tour-button
+          variant="ghost"
+          className={cn("pointer-coarse:min-h-11", variant === "rail" && railButton)}
+          onClick={(e) => start(e.currentTarget)}
+        />
+      }
     >
       <CircleHelpIcon className={variant === "rail" ? "size-5" : undefined} />
-      Tour
-    </Button>
+      <span className={variant === "rail" ? "folded:sr-only" : undefined}>Tour</span>
+    </RailTip>
   );
 }
 

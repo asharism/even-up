@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { RailTip } from "@/components/rail-tip";
 
 export function EvenUpLogo({ showWord = true, className }: { showWord?: boolean; className?: string }) {
-  return (
+  const logo = (
     <Link
       href="/"
+      aria-label={showWord ? undefined : "Even Up"}
       className={`flex items-center gap-2 rounded-md font-semibold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:min-h-11 ${className ?? ""}`}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 shrink-0">
@@ -18,4 +20,5 @@ export function EvenUpLogo({ showWord = true, className }: { showWord?: boolean;
       {showWord && <span>Even Up</span>}
     </Link>
   );
+  return showWord ? logo : <RailTip label="Even Up" render={logo} />;
 }

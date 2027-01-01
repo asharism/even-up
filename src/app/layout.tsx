@@ -4,6 +4,7 @@ import { ThemeProvider } from "next-themes";
 import { GroupsProvider } from "@/components/use-groups";
 import { Notice } from "@/components/notice";
 import { Tour } from "@/components/tour";
+import { RAIL_SCRIPT } from "@/lib/rail";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -19,6 +20,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body>
+        <script dangerouslySetInnerHTML={{ __html: RAIL_SCRIPT }} />
         <ThemeProvider attribute="class" disableTransitionOnChange>
           <GroupsProvider>
             {children}
