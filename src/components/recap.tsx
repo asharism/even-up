@@ -77,7 +77,7 @@ export function RecapBody({ startOnePage = false }: { startOnePage?: boolean }) 
             </Button>
           )}
         </div>
-        {recap.label !== names[period] && <p className="text-muted-foreground">{recap.label}</p>}
+        {recap.label !== names[period] && <p className="text-muted-foreground">Expenses from {recap.label}</p>}
       </div>
 
       {recap.cards.length === 0 ? (
@@ -124,13 +124,19 @@ export function RecapBody({ startOnePage = false }: { startOnePage?: boolean }) 
 function Cards({ items }: { items: { id: RecapCard["id"]; title: string; body: ReactNode }[] }) {
   const track = useRef<HTMLDivElement>(null);
   const settled = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const [at, setAt] = useState(0);
+  const [current, setAt] = useState(0);
+  const at = Math.min(current, items.length - 1); // a refresh can leave fewer cards
   useEffect(() => () => clearTimeout(settled.current), []);
 
+  const show = (next: number) => {
+    // A card out of view can't keep the focus, and without it the arrow keys would stop.
+    if (next !== at && document.activeElement?.closest("#recap-cards > *")) track.current!.focus({ preventScroll: true });
+    setAt(next);
+  };
   const go = (to: number) => {
     const next = Math.min(Math.max(to, 0), items.length - 1);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setAt(next);
+    show(next);
     track.current!.scrollTo({ left: next * track.current!.clientWidth, behavior: reduced ? "instant" : "smooth" });
   };
 
@@ -140,7 +146,8 @@ function Cards({ items }: { items: { id: RecapCard["id"]; title: string; body: R
       className="flex min-h-0 flex-1 flex-col"
       onKeyDown={(e: KeyboardEvent) => {
         // Also hears the dialog for sharing, which isn't inside it on the page.
-        if (!step[e.key] || !e.currentTarget.contains(e.target as Node)) return;
+        if (!step[e.key] || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; // Alt or Cmd is the browser's Back
+        if (!e.currentTarget.contains(e.target as Node)) return;
         e.preventDefault();
         go(at + step[e.key]);
       }}
@@ -156,7 +163,7 @@ function Cards({ items }: { items: { id: RecapCard["id"]; title: string; body: R
           clearTimeout(settled.current);
           settled.current = setTimeout(() => {
             const el = track.current;
-            if (el) setAt(Math.round(el.scrollLeft / el.clientWidth));
+            if (el) show(Math.round(el.scrollLeft / el.clientWidth));
           }, 120);
         }}
         className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain outline-none [scrollbar-width:none] focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
