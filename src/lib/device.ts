@@ -1,4 +1,4 @@
-// Small conveniences remembered on this device. Never the Google token.
+// Small conveniences remembered on this device. Never the Google token (see google/kept-token.ts).
 
 // Also kept here, because Safari throws when the user blocks all cookies. A question that was
 // answered must then still go away until the page is reloaded.

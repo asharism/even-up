@@ -180,8 +180,9 @@ straight from your browser to Google, and never to whoever runs the site.
   copy, download or delete it without Even Up.
 - **It can't look around your Drive.** Even Up asks Google for one permission, `drive.file`. It lets the app
   read and change only the files it made and the ones you choose for it. Google enforces that limit.
-- **Your sign-in isn't stored.** Google's access token is kept in the page's memory only. It is gone when you
-  close or reload the page, and stops working after about an hour. Even Up never sees your password.
+- **Your sign-in is kept for one tab, for about an hour.** Google's access token is in that tab's session storage,
+  so you stay signed in when you reload the page. It never goes into cookies, your Sheets or the storage that all
+  tabs share. Signing out removes it, and Google stops accepting it after about an hour. Even Up never sees your password.
 - **View only is enforced by Google.** People with Can view are Viewers of the Sheet itself. Google refuses
   their changes, whatever they do to the app.
 - **The page is restricted.** The site is sent with a Content-Security-Policy: only scripts from the site's own address
@@ -208,10 +209,14 @@ straight from your browser to Google, and never to whoever runs the site.
 - **The live site's host adds a script of its own.** Netlify, which hosts even-up-split.netlify.app, puts a script for
   its badge (`/.netlify/scripts/hud`) on every page. It isn't part of Even Up, and Netlify decides what it does. It
   comes from the site's own address, so the Content-Security-Policy lets it run.
+- **A script running on the page could read your sign-in,** and use it until it expires to reach the files Even Up can.
+  The rules above about which scripts may run are there to prevent that. They let in Google's and the host's.
+- **Closing a tab doesn't always erase the sign-in.** A tab you duplicate starts with a copy of it, and a browser may
+  bring it back when you reopen a closed tab or restore a session. On a shared computer, sign out.
 - **Some things stay in this browser** (local storage): the theme you picked, whether the bar at the
-  left is open, that you have signed in before, that you've seen the tour, whether to ask which Google account to use next time, and for each group which person is you
+  left is open, that you have signed in before, when you last signed out, that you've seen the tour, whether to ask which Google account to use next time, and for each group which person is you
   and who paid last. Those last two are stored with Google's ID for your account and the ID of the group's file, and
-  stay after you sign out. Never the token, your email address or your expenses.
+  stay after you sign out. Never Google's token, your email address or your expenses.
   Each tab also remembers how far down each page you were, until you close it.
   Clearing the site's data removes all of this. Separately, the browser's own history may keep the names of groups you
   opened and their addresses.
@@ -233,7 +238,7 @@ straight from your browser to Google, and never to whoever runs the site.
 - To back a group up, use **File > Make a copy** in Google Sheets, or **File > Download > Microsoft Excel (.xlsx)**.
   Don't use CSV: it saves only one tab.
 - Deleting a group moves its Sheet to the creator's Drive trash.
-- Signing in lasts about an hour and ends when the page is reloaded, because the app never stores Google's token.
+- Signing in lasts about an hour, in one tab. Reloading the page keeps it; a new tab asks again.
   When the hour is up, sign in again with the same account and what you were typing is still there. With a different
   account, the page starts over, so nothing is saved in the wrong person's name.
 

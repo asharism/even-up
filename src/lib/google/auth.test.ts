@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeGoogle } from "../../../test/fake-google";
 
 const ANA = "ana@example.com";
@@ -8,10 +8,16 @@ let google: FakeGoogle;
 let prompts: string[];
 /** Who chooses their account in Google's window. */
 let user: string;
+let stored: Map<string, string>;
 let channels: { onmessage?: (event: { data: string }) => void }[];
 
-/** A newly loaded page: its own token, but the same browser storage as the others. */
-async function openTab() {
+/** A newly loaded page: the same localStorage as the others. `kept` is its sessionStorage, for a reload. */
+async function openTab(kept = new Map<string, string>()) {
+  vi.stubGlobal("sessionStorage", {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+    removeItem: (key: string) => void kept.delete(key),
+  });
   vi.resetModules();
   const auth = await import("./auth");
   const api = await import("./api");
@@ -24,7 +30,7 @@ beforeEach(() => {
   channels = [];
   user = ANA;
   vi.stubGlobal("fetch", google.fetch);
-  const stored = new Map<string, string>();
+  stored = new Map();
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => void stored.set(key, value),
@@ -188,5 +194,114 @@ describe("signing out on a shared computer", () => {
     await tab.signIn();
     tab.signOut();
     expect(tab.auth.getStatus()).toBe("signed-out");
+  });
+});
+
+describe("reloading the page", () => {
+  const HOUR = 3_600_000;
+  const KEY = "even-up:sign-in";
+  let kept: Map<string, string>;
+
+  beforeEach(() => {
+    kept = new Map();
+    vi.useFakeTimers({ now: new Date("2026-06-15T12:00:00Z") });
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  async function signedIn() {
+    const tab = await openTab(kept);
+    await tab.signIn();
+    vi.advanceTimersByTime(1000);
+    return tab;
+  }
+
+  it("keeps someone signed in, without opening Google's window", async () => {
+    const before = (await signedIn()).getToken();
+    const reloaded = await openTab(kept);
+    expect(reloaded.auth.getStatus()).toBe("signed-in");
+    expect(reloaded.getToken()).toBe(before);
+    expect(await reloaded.listSpreadsheets()).toEqual([]);
+    expect(prompts).toHaveLength(1);
+  });
+
+  // localStorage outlives the tab and is shared by all of them.
+  it("never puts the token in localStorage", async () => {
+    const token = (await signedIn()).getToken();
+    (await openTab(kept)).signOut();
+    expect(JSON.stringify([...stored])).not.toContain(token);
+  });
+
+  it("drops a token a minute before Google does, so that no save starts with a dying one", async () => {
+    await signedIn();
+    vi.setSystemTime(Date.now() + HOUR - 61_000);
+    expect((await openTab(kept)).auth.getStatus()).toBe("signed-out");
+    expect(kept.size).toBe(0);
+  });
+
+  it("notices an expiry that passed while the computer slept, and removes the token", async () => {
+    const tab = await signedIn();
+    vi.setSystemTime(Date.now() + 8 * HOUR); // no timer ran meanwhile
+    expect(() => tab.getToken()).toThrow("expired");
+    expect(tab.auth.getStatus()).toBe("expired");
+    expect(kept.size).toBe(0);
+  });
+
+  it("removes a token that Google refuses, or every reload would try it again", async () => {
+    const tab = await signedIn();
+    for (const token of google.tokens.keys()) google.tokens.set(token, "");
+    await tab.listSpreadsheets().catch(() => {});
+    expect(tab.auth.getStatus()).toBe("expired");
+    expect(kept.size).toBe(0);
+  });
+
+  it.each([
+    ["not JSON", () => "{"],
+    ["null", () => "null"],
+    ["no token", (good: object) => JSON.stringify({ ...good, value: "" })],
+    ["a token that isn't text", (good: object) => JSON.stringify({ ...good, value: 1 })],
+    ["no expiry", (good: object) => JSON.stringify({ ...good, expiresAt: undefined })],
+    ["an expiry that isn't a number", (good: object) => JSON.stringify({ ...good, expiresAt: "9999999999999" })],
+    ["no time of signing in", (good: object) => JSON.stringify({ ...good, signedInAt: undefined })],
+    ["another permission than the app needs now", (good: object) => JSON.stringify({ ...good, scope: "drive" })],
+  ])("drops what it can't trust: %s", async (_, spoil) => {
+    await signedIn();
+    kept.set(KEY, spoil(JSON.parse(kept.get(KEY)!)));
+    expect((await openTab(kept)).auth.getStatus()).toBe("signed-out");
+    expect(kept.size).toBe(0);
+  });
+
+  it.each(["signOut", "changeAccount"] as const)("stays signed out after %s", async (how) => {
+    (await signedIn())[how]();
+    expect(kept.size).toBe(0);
+    expect((await openTab(kept)).auth.getStatus()).toBe("signed-out");
+  });
+
+  // Reopening a closed tab, or one the browser unloaded, can bring back storage from before the sign-out.
+  it("doesn't sign a tab back in that missed a sign-out elsewhere, even after someone else signed in", async () => {
+    await signedIn();
+    const closed = new Map(kept);
+    const other = await openTab();
+    await other.signIn();
+    other.signOut();
+    vi.advanceTimersByTime(1000);
+    user = BO;
+    await other.signIn();
+    expect((await openTab(closed)).auth.getStatus()).toBe("signed-out");
+    expect(closed.size).toBe(0);
+  });
+
+  it("works as before, until a reload, where the browser blocks storage", async () => {
+    const blocked = () => {
+      throw new Error("SecurityError");
+    };
+    const tab = await openTab();
+    vi.stubGlobal("sessionStorage", { getItem: blocked, setItem: blocked, removeItem: blocked });
+    await tab.signIn();
+    expect(tab.auth.getStatus()).toBe("signed-in");
+    expect(tab.getToken()).toBeTruthy();
+    tab.signOut();
+    expect(tab.auth.getStatus()).toBe("signed-out");
+    vi.resetModules();
+    expect((await import("./auth")).auth.getStatus()).toBe("signed-out");
   });
 });

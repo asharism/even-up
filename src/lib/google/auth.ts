@@ -1,6 +1,7 @@
 import { recall, remember } from "../device";
 import { GoogleError } from "../errors";
 import { config } from "./config";
+import { keepToken, keptToken, rememberSignOut, type Token } from "./kept-token";
 import { loadScript } from "./load-script";
 
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -8,16 +9,16 @@ const SCOPE = "https://www.googleapis.com/auth/drive.file";
 /** "expired" means there was a session: keep what is on screen and ask to sign in again. */
 export type AuthStatus = "signed-out" | "expired" | "signed-in";
 
-// The token lives only in this variable, so closing or reloading the page forgets it.
-let token: { value: string; expiresAt: number } | null = null;
-let status: AuthStatus = "signed-out";
+let token = keptToken(SCOPE);
+let status: AuthStatus = token ? "signed-in" : "signed-out";
 /** Goes up when what is on screen stops belonging to whoever is signed in. */
 let session = 0;
 const listeners = new Set<() => void>();
 
-function set(next: AuthStatus, nextToken: typeof token = null) {
+function set(next: AuthStatus, nextToken: Token | null = null) {
   status = next;
   token = nextToken;
+  keepToken(token, SCOPE);
   listeners.forEach((listener) => listener());
 }
 
@@ -70,6 +71,7 @@ export function changeAccount() {
 }
 
 export function signOut() {
+  rememberSignOut();
   changeAccount();
   otherTabs?.postMessage("signed-out");
 }
@@ -113,7 +115,7 @@ export function signIn(isSamePerson: (token: string) => Promise<boolean>): Promi
           if (!oauth2.hasGrantedAllScopes(response, SCOPE)) return fail("access_denied");
           // Stop a minute early, so that a save doesn't start with a token about to expire.
           const lifetime = (Number(response.expires_in) - 60) * 1000;
-          const next = { value: response.access_token, expiresAt: Date.now() + lifetime };
+          const next = { value: response.access_token, expiresAt: Date.now() + lifetime, signedInAt: Date.now() };
           const before = session;
           let same = true;
           if (status !== "signed-out") {

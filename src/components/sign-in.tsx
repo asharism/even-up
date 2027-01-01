@@ -97,6 +97,10 @@ export function RequireSignIn({ forGroup, children }: { forGroup?: boolean; chil
   const status = useAuthStatus();
   const session = useSession();
   const returning = useSyncExternalStore(noChanges, () => recall("returning") !== null, () => false);
+  // By now React knows whether someone is signed in. See RESTORING_SCRIPT.
+  useEffect(() => {
+    delete document.documentElement.dataset.restoring;
+  }, []);
   if (!config.clientId) {
     return (
       <AppFrame back={forGroup} showGroups={false}>
@@ -129,7 +133,7 @@ export function RequireSignIn({ forGroup, children }: { forGroup?: boolean; chil
   }
   return (
     <AppFrame back={forGroup} showGroups={false}>
-      <Empty className="border">
+      <Empty className="border in-data-[restoring]:invisible">
         <EmptyHeader>
           <EmptyTitle>
             <h1>
@@ -138,7 +142,7 @@ export function RequireSignIn({ forGroup, children }: { forGroup?: boolean; chil
           </EmptyTitle>
           <EmptyDescription>
             {returning
-              ? "For your safety, Even Up forgets your Google sign-in when the page closes or reloads. Your groups are safe in Google Drive."
+              ? "Signing in with Google lasts about an hour in this tab. Your groups are safe in Google Drive."
               : forGroup
                 ? "Even Up splits shared costs, and keeps this group in a Google Sheet. Use the Google account it was shared with. Even Up can't see the rest of your Drive."
                 : "Even Up keeps each group in a Google Sheet that you own and share. It can open only the files it made or that you choose for it, not the rest of your Drive."}
