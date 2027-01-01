@@ -1,0 +1,14 @@
+{
+  // Cloudflare Workers serves the exported site as plain files: there is no Worker script.
+  // Security headers are in out/_headers, written by scripts/write-headers.mjs during the build.
+  "name": "even-up",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  // Google sign-in would refuse these extra public addresses.
+  "preview_urls": false,
+  "send_metrics": false,
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  }
+}
