@@ -26,7 +26,7 @@ function sync() {
   if (window.location.href !== address) entries = 0; // another page: ours are behind it
   address = window.location.href;
   const wanted = layers.length && layers.length + 1;
-  if (used) for (; entries < wanted; entries++) window.history.pushState(null, "");
+  if (used) while (entries < wanted) window.history.pushState({ dialogs: ++entries }, "");
   if (entries > wanted) void goBack(entries - wanted);
 }
 
@@ -44,17 +44,21 @@ function onPopState() {
     whenBack = null;
   } else {
     used = false;
-    if (entries > 0 && window.location.href === address) {
-      entries--;
-      const top = layers.at(-1);
+    if (window.location.href === address) {
+      const before = entries;
+      entries = window.history.state?.dialogs ?? 0; // not one less: the browser may have skipped some
+      const top = entries < before ? layers.at(-1) : undefined;
       if (top?.back()) layers = layers.filter((l) => l !== top);
     }
   }
   setTimeout(sync);
 }
 
-function onUse() {
-  if (used) return;
+// Browsers don't count these either.
+const IGNORED = ["Escape", "Alt", "Control", "Meta", "Shift"];
+
+function onUse(event: Event) {
+  if (used || IGNORED.includes((event as KeyboardEvent).key)) return;
   used = true;
   setTimeout(sync);
 }
