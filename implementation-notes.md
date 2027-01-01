@@ -256,11 +256,14 @@ the user opened, then writes one row.
 - Cards are a native scroll-snap row, so swiping is the browser's own. Cards out of view are `inert`, or Tab and
   screen readers would wander into them. Back and Next use `aria-disabled` at the ends to keep the focus.
 - **The picture** gets its content from `imageContent` in `src/lib/recap-image.ts` and nothing else, so a detail that
-  is off can't be drawn. It is always olive, whatever the theme. It doesn't mention expenses on hold.
+  is off can't be drawn. It is always olive, whatever the theme. It says how many
+  expenses on hold are left out, without the amount.
 - The file is made right after each switch, because Safari only shares directly after a tap. Until it matches the
   switches the button is off, so an older picture with more in it can't be sent.
 - Only the first font is waited for, and a failure doesn't matter: its fallback is a local Arial, and where that is
   missing the browser fails the whole list, so there would be no picture.
+- When the person changes, everything in the Recap starts over, and it also closes: `panel=recap` in the address would
+  otherwise open it for the next person.
 - The preview is the canvas itself: the Content-Security-Policy allows no `blob:` images, and needed no change.
 
 ## The olive accent

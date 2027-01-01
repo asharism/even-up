@@ -163,7 +163,7 @@ keeps coming up, the payments, and where you stand today. Choose this year, last
 aren't counted. Viewers, and anyone who hasn't said who they are, see only the cards about the whole group.
 
 **Share a summary** at the end makes a picture to send. You always see it first. It has the group's name, the period,
-the total, the number of expenses and the busiest month or day. Your share and the biggest expenses are added only if
+the total, the number of expenses, the busiest month or day, and how many expenses on hold aren't counted. Your share and the biggest expenses are added only if
 you switch them on, and Even Up never adds anyone's name, balance or payments. A description you typed is shown as it is.
 The picture is made in your browser: nothing is uploaded, and there is no public link. Where a browser can't share
 pictures, you download it instead.

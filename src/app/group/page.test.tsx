@@ -3,6 +3,7 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RecapPanel } from "@/components/recap";
 import { RequireSignIn } from "@/components/sign-in";
 import { useGroup } from "@/components/use-group";
 import { useRemote } from "@/components/use-remote";
@@ -19,6 +20,7 @@ let google: FakeGoogle;
 let id: string;
 /** What the address says, which isn't always a real ID. */
 let inAddress: string;
+let withRecap = false;
 let save: (() => Promise<void>) | undefined;
 let root: Root;
 
@@ -31,7 +33,12 @@ vi.mock("@/components/group-view", () => ({
     const { change } = useGroup();
     const [typed, setTyped] = useState("");
     save = () => change(async () => {});
-    return <button onClick={() => setTyped("half typed")}>{typed || "empty"}</button>;
+    return (
+      <>
+        <button onClick={() => setTyped("half typed")}>{typed || "empty"}</button>
+        {withRecap && <RecapPanel open onOpenChange={() => {}} finalFocus={() => undefined} />}
+      </>
+    );
   },
 }));
 
@@ -119,6 +126,24 @@ describe("a group's page when the person changes", () => {
     expect(document.title).toBe("Lake cabin · Even Up");
     act(signOut);
     expect(document.title).toBe("Even Up");
+  });
+
+  it("closes the Recap, which is in the address, so it doesn't open for the next person", async () => {
+    withRecap = true;
+    window.history.replaceState(null, "", `/group?id=${id}&panel=recap`);
+    await show(<GroupPage />);
+    expect(document.body.textContent).toContain("Not much to look back on yet");
+    for (const token of google.tokens.keys()) google.tokens.set(token, ""); // an open dialog holds back a refresh
+    await listSpreadsheets().catch(() => {});
+    expect(auth.getStatus()).toBe("expired");
+    await act(() => signInAs(ANA));
+    await settle();
+    expect(window.location.search).toContain("panel=recap"); // the same person goes on
+    withRecap = false;
+    act(signOut);
+    await settle();
+    expect(document.body.textContent).not.toContain("Not much to look back on yet");
+    expect(window.location.search).toBe(`?id=${id}`);
   });
 
   it("doesn't write the Balances tab as the next person", async () => {

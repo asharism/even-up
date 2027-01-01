@@ -23,7 +23,8 @@ const group = {
   payments: [{ id: "p", version: 1, date: "2026-02-01", fromId: "bo", toId: "ana", amountCents: 4321 }],
   badRows: [],
 };
-const recap = (canEdit = true) => buildRecap({ ...group, canEdit }, "ana", "this-year", "2026-06-15");
+const recap = (canEdit = true, expenses = group.expenses) =>
+  buildRecap({ ...group, expenses, canEdit }, "ana", "this-year", "2026-06-15");
 
 /** Every piece of text that reaches the picture. */
 function drawn(choices: { myShare: boolean; biggest: boolean }, canEdit = true, name = "Lake cabin", content = imageContent(name, recap(canEdit), choices)!) {
@@ -76,6 +77,17 @@ describe("the picture of a recap", () => {
     expect(shown).toMatch(/^The very long.*…$/);
   });
 
+  // Whoever gets the picture would otherwise take the total as complete.
+  it("says when expenses on hold in the period are left out, and only then", () => {
+    const held = (date: string) => ({ ...expense(date, "Secret boat", 77700, 100), onHold: true });
+    const texts = (...more: Expense[]) =>
+      drawn(off, true, "", imageContent("Lake cabin", recap(true, [...group.expenses, ...more]), off)!);
+    const line = "Not counting 1 expense on hold";
+    expect(texts(held("2026-04-01"))).toEqual([...standard.slice(0, 5), line, standard[5]]);
+    expect(texts(held("2026-04-01"), held("2026-04-02"))).toContain("Not counting 2 expenses on hold");
+    expect(texts(held("2025-04-01"))).toEqual(standard); // another year
+  });
+
   it("never cuts off an amount, however long", () => {
     const content = { ...imageContent("x", recap(), { myShare: false, biggest: true })!, total: "$1,888,888,888.88" };
     content.biggest = [{ description: "A very long description of something big", amount: "$99,999,999.99" }];
@@ -90,6 +102,6 @@ describe("the picture of a recap", () => {
   });
 
   it("isn't there when there is too little for a recap", () => {
-    expect(imageContent("x", { label: "2026", notes: [], cards: [] }, off)).toBeNull();
+    expect(imageContent("x", { label: "2026", notes: [], held: 0, cards: [] }, off)).toBeNull();
   });
 });

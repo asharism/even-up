@@ -24,6 +24,8 @@ export type Recap = {
   label: string;
   /** What the numbers leave out. */
   notes: string[];
+  /** How many expenses on hold are in the period. */
+  held: number;
   /** Empty when there is too little to tell. */
   cards: RecapCard[];
 };
@@ -119,6 +121,7 @@ export function buildRecap(group: RecapGroup, you: string | null, period: Period
   const recap: Recap = {
     label: period === "this-year" ? `${year}` : period === "last-year" ? `${year - 1}` : "All time",
     notes: notesFor(dated),
+    held: dated.length - counted.length,
     cards: [],
   };
   if (period === "all" && counted.length > 0) {
