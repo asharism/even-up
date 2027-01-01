@@ -189,7 +189,7 @@ export function CompactGroupHeader({
     <div
       inert={!show ? true : undefined}
       className={cn(
-        "fixed top-0 right-0 left-0 z-20 h-14 border-b bg-background transition-[opacity,transform,visibility] duration-150 motion-reduce:transition-none md:left-[4.75rem] lg:left-60 min-[112.5rem]:left-68",
+        "fixed top-0 right-0 left-0 z-20 h-14 border-b bg-background transition-[opacity,transform,visibility] duration-150 motion-reduce:transition-none md:left-[4.75rem] lg:left-60 min-[112.5rem]:left-68 folded:left-16",
         show ? "visible opacity-100 translate-y-0" : "invisible -translate-y-2 opacity-0",
       )}
     >

@@ -86,7 +86,7 @@ the user opened, then writes one row.
 - **The list of groups** reads up to 10 groups to say how to settle them, and reads one again only when
   Drive's modified time changes or this page saved to it. Google allows 60 reads a minute per person.
 - **Remembered on the device** (`device.ts`): which person is you and who paid last, per account and
-  group; that someone has signed in before; and whether the next sign-in should ask for an account. Never the token
+  group; that someone has signed in before; whether the rail is open; and whether the next sign-in should ask for an account. Never the token
   or an email address. While the account isn't known, who paid last is neither saved nor used.
 - **Notices** are a plain `role="status"`. Base UI's toast has `role="dialog"`, which would stop
   refreshing while it shows.
@@ -118,6 +118,11 @@ the user opened, then writes one row.
 - **In the list of expenses** the month is a heading, so the date block shows the weekday instead. Payments
   aren't grouped and keep the month.
 - **From 1800px** the rail, the page and the column with the months grow together, so rows get only a little longer.
+- **The rail starts folded** to icons from 1024px, and the choice is kept in the browser. It is an attribute on `<html>`
+  that an inline script sets before the first paint, because the exported page can't know the choice and would jump.
+  Styles use `folded:`. Names stay in the page for screen readers, and `RailTip` shows them on hover and focus. Groups
+  show two initials, so two groups can look alike until their tooltip. From 768 to 1023px the rail is as it was: icons
+  with small names and no button, as there is no room to open it.
 - **The rail** lists up to 8 groups without balances, because each balance costs a read from Google.
 - `useRemote` holds back a refresh under an open dialog only when it already has data. Otherwise the access
   list in the Share panel would never load.

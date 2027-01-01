@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { type ReactNode } from "react";
 import { ExpenseDialog } from "@/components/expense-dialog";
+import { RailTip } from "@/components/rail-tip";
 import { useGroup } from "@/components/use-group";
 import { shareTarget, type TargetId, tourTarget } from "@/lib/tour";
 import { cn } from "@/lib/utils";
@@ -198,7 +199,7 @@ function NavItem({
     variant === "slim" &&
       "flex w-full flex-col items-center justify-center gap-0.5 rounded-md px-1 py-2 text-[11px] font-medium outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:min-h-11",
     variant === "rail" &&
-      "flex w-full items-center gap-2 rounded-md py-1.5 pl-3 pr-2 text-sm text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:min-h-11",
+      "flex w-full items-center gap-2 rounded-md py-1.5 pl-3 pr-2 text-sm text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:min-h-11 folded:min-h-9 folded:justify-center folded:px-0",
     variant === "compact" && "inline-flex h-9 items-center rounded-md pointer-coarse:h-11 px-2 text-sm lg:px-3 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring",
     current && "font-medium text-primary",
   );
@@ -209,15 +210,16 @@ function NavItem({
     ) : (
       <>
         {icon}
-        {label}
+        {variant === "rail" ? <span className="folded:sr-only">{label}</span> : label}
       </>
     );
 
   const props = { className, onClick, children: body, ...(target && tourTarget(target)) };
-  if (as === "a") {
-    return (
+  const item =
+    as === "a" ? (
       <a href={href} aria-current={current ? "true" : undefined} {...props} />
+    ) : (
+      <button type="button" {...props} />
     );
-  }
-  return <button type="button" {...props} />;
+  return variant === "rail" ? <RailTip label={label} render={item} /> : item;
 }

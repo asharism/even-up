@@ -151,8 +151,6 @@ describe("what a viewer sees in a group", () => {
     expect(wrap(<PeopleBody />)).not.toContain("Add a person");
     // Everything a viewer can press. Anything else here needs a reason why Google wouldn't refuse it.
     expect(controls(html)).toEqual([
-      "button:Account and theme",
-      "button:Account and theme",
       "button:DinnerAna paidDec 28, 2026Mon28$50.00",
       "button:Fewer payments",
       "button:People",
@@ -160,10 +158,13 @@ describe("what a viewer sees in a group", () => {
       "button:People",
       "button:Recap",
       "button:Refresh",
+      "button:Settings",
+      "button:Settings",
       "button:Sheet",
       "button:Sheet",
       "button:Sheet",
       "button:Show 1 payment",
+      "button:Sidebar",
       "button:TicketsOn holdBo paidDec 29, 2026Tue29$80.00",
       "button:Who owes whom",
       "link:",

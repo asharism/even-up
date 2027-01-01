@@ -137,11 +137,12 @@ it runs. It is offered at the top of the page until you take it or say **Not now
 </p>
 
 The same app fits a small phone and a wide screen. On a phone, **Add expense** and the parts of the group are in a
-bar at the bottom, by your thumb. On a wide screen, an open group has your other groups at its left. When you scroll down a group, a
+bar at the bottom, by your thumb. On a wide screen, a narrow bar at the left
+has your groups and the parts of the open one as icons. Open it to see their names, and it stays that way in this browser. When you scroll down a group, a
 small header keeps its name and where you stand in view. Your browser's Back button closes what is open first,
 and asks before it drops an expense or a payment you were typing.
 
-Even Up follows your device's light or dark setting, or you can choose one under **Account**.
+Even Up follows your device's light or dark setting, or you can choose one under **Settings**.
 
 ### Look back with a Recap
 
@@ -207,8 +208,8 @@ straight from your browser to Google, and never to whoever runs the site.
 - **The live site's host adds a script of its own.** Netlify, which hosts even-up-split.netlify.app, puts a script for
   its badge (`/.netlify/scripts/hud`) on every page. It isn't part of Even Up, and Netlify decides what it does. It
   comes from the site's own address, so the Content-Security-Policy lets it run.
-- **Some things stay in this browser** (local storage): the theme you picked, that you have signed in before, that
-  you've seen the tour, whether to ask which Google account to use next time, and for each group which person is you
+- **Some things stay in this browser** (local storage): the theme you picked, whether the bar at the
+  left is open, that you have signed in before, that you've seen the tour, whether to ask which Google account to use next time, and for each group which person is you
   and who paid last. Those last two are stored with Google's ID for your account and the ID of the group's file, and
   stay after you sign out. Never the token, your email address or your expenses.
   Each tab also remembers how far down each page you were, until you close it.
