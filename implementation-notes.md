@@ -52,10 +52,13 @@ the user opened, then writes one row.
   Google documents those as private to the app but doesn't say whether other users of the app see them.
 - **Invite link:** simply the group's address. If Google says the app can't open the file, the page
   offers Picker, limited to that file with `setFileIds`.
-- **Sign-in:** the token stays in memory. An expired one keeps the page and any open form as they are.
+- **Sign-in:** the token stays in memory. An expired one keeps the page and any open form as they are, for the
+  same account only; see "Changing accounts and signing out".
 - **Delete** moves the file to the Drive trash and is offered only to people Google lets do that.
 - **CSP:** Next.js writes inline scripts, so the build adds a hash for each. Styles need
-  `'unsafe-inline'`. Google doesn't publish a CSP for Picker; the list came from watching it load.
+  `'unsafe-inline'`. Google doesn't publish a CSP for Picker; the list came from watching it load. Scripts from
+  `apis.google.com` are limited to `/js/api.js` and `/_/scs/`, so that a page with injected HTML couldn't load others
+  from there. The price: if Google moves them, choosing a file breaks until the policy is changed.
 
 ## Decisions not in the spec
 
@@ -83,7 +86,8 @@ the user opened, then writes one row.
 - **The list of groups** reads up to 10 groups to say how to settle them, and reads one again only when
   Drive's modified time changes or this page saved to it. Google allows 60 reads a minute per person.
 - **Remembered on the device** (`device.ts`): which person is you and who paid last, per account and
-  group, and that someone has signed in before. Never the token or an email address.
+  group; that someone has signed in before; and whether the next sign-in should ask for an account. Never the token
+  or an email address. While the account isn't known, who paid last is neither saved nor used.
 - **Notices** are a plain `role="status"`. Base UI's toast has `role="dialog"`, which would stop
   refreshing while it shows.
 - **Not done:** undo for deletes, because saving refuses deleted rows on purpose.
@@ -128,6 +132,21 @@ the user opened, then writes one row.
 - Payments and Settle up use two lines too: who pays, then whom. One line wrapped in odd places in a narrow
   column. Their names still wrap instead of shortening, because a viewer can't open a payment to read them.
 
+## Changing accounts and signing out
+
+- **A session number** in `auth.ts` goes up when what is on screen stops belonging to whoever is signed in: at
+  sign-out, and when a different account signs in after the hour is up. The signed-in part of the page is keyed on
+  it, so everything starts over, typed text included.
+- After an expiry the new token's account is looked up **before** the token is used. If the lookup fails, the page
+  stays expired and nothing typed is lost. If it isn't known who was there before, it counts as someone else.
+- **Saves with several requests** check the session right before each write, so a save one person began is never
+  written by the next. A write already sent can't be called back.
+- **Signing out tells the other tabs** through a `BroadcastChannel`. Browsers that block site data may not have it;
+  then only that tab signs out. **Use another account** on an invite page doesn't tell them, because the other tab
+  may hold a half-filled form.
+- Google's `revoke` isn't called at sign-out: it withdraws the person's whole permission for Even Up, everywhere.
+- Which person is you and who paid last stay on the device after signing out, under Google's ID for the account.
+
 ## Sharing from the app
 
 - `drive.file` is enough: Google's API description (revision 20261215) lists it for
@@ -140,6 +159,11 @@ the user opened, then writes one row.
 - Google may accept an address that has no Google account, so the app never claims it checked that.
 - Access for a whole domain or "anyone with the link" is shown but can only be changed in Google Sheets.
   The app never creates it. It also doesn't offer to remove your own access.
+- **Nobody is promised to be out** while the Sheet is open to a link, an organization or a Google Group. Google
+  doesn't tell the app who those let in, so the text says "may still get in" instead of guessing.
+- **The group's name in the invitation** is cut at 60 characters, and left out if it contains something like a link
+  or an address. Any editor can rename the group, and the email comes from Google in the sender's name. A name such
+  as "Trip.to Rome" is left out too, which costs little.
 - Sharing doesn't go through `change()`, because nothing in the Sheet's tabs changes.
 
 ## Viewers
@@ -229,10 +253,17 @@ the user opened, then writes one row.
 - "Is owed" amounts keep their bluer green, and the words beside them carry the meaning. Notices are
   neutral so they don't look like a button.
 
-## To check once the real Google client exists
+- `src/app/group/page.test.tsx` is the only test with a page (`happy-dom`): what disappears when the person changes is React
+  state, which can't be seen in rendered text.
+- `shadcn-variants.css` is the one file the app used from the `shadcn` package, copied from 4.24.1 (MIT), so the
+  package and the 150 or so that came with it are gone. The command-line tool still works through `npx`.
+- Unused parts of the stock shadcn components stay, except those that only served a component that was removed.
 
-Everything above was tested against the fake. Google's real sign-in and Picker scripts were loaded with
-dummy credentials, which shows only that the CSP lets them load.
+## To check with real Google accounts
+
+The live site has a real Google client. These haven't been recorded as checked with it: everything above was tested
+against the fake. Google's real sign-in and Picker scripts were loaded with dummy credentials, which shows only that
+the CSP lets them load.
 
 1. Sign in, refuse consent, close the window, and block pop-ups.
 2. Create a group. The Sheet has six tabs in order, opens on the notice, the notice's link works, and
@@ -240,13 +271,14 @@ dummy credentials, which shows only that the CSP lets them load.
    localhost address as a link.
 3. Add an expense described as `=1+1`. It stays text.
 4. As a second person with Editor access: open the invite link, choose the file in Picker (it should be
-   the only one listed), save an expense, and see the group in the list after signing in again.
+   the only one listed, and the console should show nothing blocked by the policy), save an expense, and see the group in the list after signing in again.
 5. As that person before sharing: Picker is empty and the page's advice makes sense.
 6. As a Viewer: choose the file in Picker, see everything with "View only" and no editing controls.
    Switch them to Can edit and back while their page is open, and refresh it.
 7. Only Even Up files appear in the list of groups.
 8. Two people edit the same expense: the second is refused. Two people add at once: both rows survive.
-9. Leave the page open for over an hour with a form half filled, then sign in again and save.
+9. Leave the page open for over an hour with a form half filled, then sign in again and save. Then the same with a
+   different account: the page starts over. Sign out, reload and sign in: Google asks which account.
 10. Rename and delete a group. A member who isn't the owner doesn't see Delete.
 11. On Netlify: `/group?id=…` opens directly, the security headers are present, and the build made no
     functions. `NETLIFY_NEXT_PLUGIN_SKIP` is mentioned in only one Netlify article.

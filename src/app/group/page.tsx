@@ -15,7 +15,8 @@ import { useRemote } from "@/components/use-remote";
 import { changeGroup } from "@/lib/change";
 import { GoogleError } from "@/lib/errors";
 import { getAccountId } from "@/lib/google/api";
-import { loadGroup, writeBalancesTab } from "@/lib/store";
+import { auth } from "@/lib/google/auth";
+import { isGroupId, loadGroup, writeBalancesTab } from "@/lib/store";
 
 /** A group lives at /group?id=<spreadsheet ID>, which is also its invite link. */
 export default function GroupPage() {
@@ -28,7 +29,7 @@ export default function GroupPage() {
 
 function GroupFromUrl() {
   const id = useSearchParams().get("id");
-  if (!id) return <NotFound />;
+  if (!id || !isGroupId(id)) return <NotFound />;
   return (
     <RequireSignIn forGroup>
       <GroupLoader key={id} id={id} />
@@ -47,7 +48,11 @@ function GroupLoader({ id }: { id: string }) {
   const [balancesTabFailed, setBalancesTabFailed] = useState(false);
 
   useEffect(() => {
-    if (group) document.title = `${group.name} · Even Up`;
+    if (!group) return;
+    document.title = `${group.name} · Even Up`;
+    return () => {
+      document.title = "Even Up"; // the name must not outlast the page, for example after signing out
+    };
   }, [group]);
 
   // Access can also be taken away later, so this comes before showing an older copy.
@@ -69,6 +74,7 @@ function GroupLoader({ id }: { id: string }) {
   }
 
   const change = async (save: () => Promise<void>) => {
+    const session = auth.getSession();
     const fresh = await changeGroup(
       group,
       save,
@@ -80,6 +86,7 @@ function GroupLoader({ id }: { id: string }) {
       },
     );
     if (!fresh?.canEdit) return; // saved, and `error` says why it couldn't be shown
+    if (auth.getSession() !== session) return; // someone else may be signed in, who shouldn't write for this person
     writeBalancesTab(fresh).then(
       () => setBalancesTabFailed(false),
       () => setBalancesTabFailed(true),

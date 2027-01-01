@@ -36,10 +36,13 @@ export type PaymentData = { fromId: string; toId: string; amountCents: number; d
 
 export const MAX_SHARES = 1000;
 
+/** For groups and people. */
+export const MAX_NAME = 60;
+
 export function validateName(name: string, label: string): Validated<string> {
   const value = name.trim();
   if (!value) return { ok: false, errors: { name: `Enter a ${label} name.` } };
-  if (value.length > 60) return { ok: false, errors: { name: "Use 60 characters or fewer." } };
+  if (value.length > MAX_NAME) return { ok: false, errors: { name: `Use ${MAX_NAME} characters or fewer.` } };
   return { ok: true, value };
 }
 

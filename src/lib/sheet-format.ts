@@ -3,7 +3,7 @@ import type { Cell } from "./google/api";
 import { formatCents, MAX_CENTS } from "./money";
 import { type ExpenseData, isRealDate, MAX_SHARES, type PaymentData, type Split, SPLIT_TYPES } from "./validation";
 
-export const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 1;
 /**
  * A group moves to this when an expense is first put on hold. Copies of the app from before holds
  * know only 1, so they ask for a reload instead of counting what is on hold.
@@ -80,7 +80,7 @@ export type Expense = Stored & ExpenseData & { onHold: boolean };
 export type Payment = Stored & PaymentData;
 
 /** A row the app can't trust. It is left out of the lists and the balances. */
-export type BadRow = { tab: string; row: number; reason: string };
+type BadRow = { tab: string; row: number; reason: string };
 
 /** A row as it is in the Sheet, valid or not. */
 export type RawRow = { row: number; version: Cell; deleted: Cell; content: Cell[] };

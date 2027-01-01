@@ -9,7 +9,7 @@ export const SKIPPED = "skipped";
 
 /** Two accounts on one device keep separate answers. `account` is Google's ID for it, not an email. */
 export const youKey = (account: string, groupId: string) => `you:${account}:${groupId}`;
-export const payerKey = (account: string | null, groupId: string) => `payer:${account ?? ""}:${groupId}`;
+export const payerKey = (account: string, groupId: string) => `payer:${account}:${groupId}`;
 
 /** `ask` is true until there is an answer, and again if the person chosen was removed. */
 export function whoIsYou(

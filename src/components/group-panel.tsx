@@ -66,7 +66,7 @@ export function SharePanel({
             {viewer
               ? "This group is kept in a Google Sheet, which you can look at too."
               : group.canShare
-                ? "Invite people by email. The link alone doesn't give anyone access."
+                ? "Invite people by email. Who can open it is listed under Who has access."
                 : "Google doesn't let your account invite people to this group. Ask whoever created it. The link works for people who already have access."}
           </DialogDescription>
         </DialogHeader>

@@ -1,6 +1,6 @@
 // The Sheets and Drive REST calls Even Up makes. Every request goes through `request`.
 import { GoogleError } from "../errors";
-import { getToken, tokenRefused } from "./auth";
+import { auth, getToken, tokenRefused } from "./auth";
 
 const SHEETS = "https://sheets.googleapis.com/v4/spreadsheets";
 const DRIVE = "https://www.googleapis.com/drive/v3/files";
@@ -43,8 +43,7 @@ function describe(status: number, body: ErrorBody): GoogleError {
   return new GoogleError("rejected", `Google refused the request (error ${status}).`, reasons);
 }
 
-async function request<T>(url: string, method = "GET", body?: unknown): Promise<T> {
-  const token = getToken();
+async function request<T>(url: string, method = "GET", body?: unknown, token = getToken()): Promise<T> {
   let response: Response;
   let result: unknown;
   try {
@@ -116,21 +115,35 @@ export const getFile = (id: string) =>
 export const updateFile = (id: string, change: { name?: string; trashed?: boolean }) =>
   request(`${DRIVE}/${encodeURIComponent(id)}?fields=id`, "PATCH", change);
 
-let account: { token: string; id: Promise<string> } | null = null;
+const lookUpAccount = (token: string) =>
+  request<{ user: { permissionId: string } }>(
+    "https://www.googleapis.com/drive/v3/about?fields=user(permissionId)", "GET", undefined, token,
+  ).then((about) => about.user.permissionId);
+
+let account: { token: string; session: number; id: Promise<string> } | null = null;
 
 /** Google's opaque ID for whoever is signed in. Looked up again after each sign-in, which may be someone else. */
 export async function getAccountId(): Promise<string> {
   const token = getToken();
   if (account?.token !== token) {
-    const id = request<{ user: { permissionId: string } }>(
-      "https://www.googleapis.com/drive/v3/about?fields=user(permissionId)",
-    ).then((about) => about.user.permissionId);
-    account = { token, id };
+    const id = lookUpAccount(token);
+    account = { token, session: auth.getSession(), id };
     id.catch(() => {
       if (account?.id === id) account = null;
     });
   }
+  account!.session = auth.getSession(); // `isSamePerson` may have found it just before a new session began
   return account!.id;
+}
+
+/** Whether `token` is for whoever the page on screen belongs to. Not knowing who that was counts as no. */
+export async function isSamePerson(token: string): Promise<boolean> {
+  const session = auth.getSession();
+  const before = account?.session === session ? await account.id.catch(() => null) : null;
+  if (before === null) return false;
+  const now = await lookUpAccount(token);
+  account = { token, session, id: Promise.resolve(now) };
+  return before === now;
 }
 
 // Permissions. Google wants changes to one file made one at a time.

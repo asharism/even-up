@@ -16,6 +16,8 @@ type File = {
   viewers: Set<string>;
   /** False when the owner turned off "Editors can change permissions and share". */
   writersCanShare?: boolean;
+  /** Access that isn't one person's, which can only be given in Google Sheets. */
+  wideAccess?: { id: string; type: "group" | "domain" | "anyone"; role: string; [detail: string]: string }[];
   /** Users who created the file with the app or chose it in Picker, as drive.file requires. */
   opened: Set<string>;
 };
@@ -196,7 +198,8 @@ export class FakeGoogle {
       entry(file.owner, "owner"),
       ...[...file.editors].map((email) => entry(email, "writer")),
       ...[...file.viewers].map((email) => entry(email, "reader")),
-    ];
+      ...(file.wideAccess ?? []),
+    ] as ReturnType<typeof entry>[];
     if (method === "GET") return { status: 200, body: { permissions: all } };
     if (method === "POST") {
       const { type, role, emailAddress } = body as { type: string; role: string; emailAddress: string };
@@ -223,6 +226,7 @@ export class FakeGoogle {
     }
     file.viewers.delete(target.emailAddress);
     file.editors.delete(target.emailAddress);
+    file.wideAccess = file.wideAccess?.filter((p) => p.id !== id);
     return { status: 204, body: undefined };
   }
 

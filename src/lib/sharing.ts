@@ -1,6 +1,8 @@
 // Who can open a group's Sheet. Nothing here runs without someone pressing a button for it.
 import { AppError, GoogleError, InputError } from "./errors";
 import * as api from "./google/api";
+import { sameSession } from "./google/auth";
+import { MAX_NAME } from "./validation";
 
 export type Role = "writer" | "reader";
 
@@ -8,6 +10,8 @@ export type Access = {
   id: string;
   /** A name or address; for access that isn't one person's, what it covers. */
   label: string;
+  /** Only "user" is one person. The others let in people who aren't in this list. */
+  type: api.Permission["type"];
   email?: string;
   role: string;
   /** The owner always keeps access, and access that isn't one address's is managed in Google Sheets. */
@@ -25,13 +29,34 @@ function accessFor(role: string, personal: boolean): Access["access"] {
   return null;
 }
 
+function labelFor(p: api.Permission): string {
+  if (p.type === "anyone") return "Anyone with the Sheet's link";
+  const name = p.displayName || p.emailAddress || p.domain;
+  if (p.type === "group") return `Everyone in the Google Group ${name}`;
+  if (p.type === "domain") return `Everyone at ${name}`;
+  return name || "Someone";
+}
+
+/** "Everyone in …" and "Anyone with …" labels, for use inside a sentence. */
+export const midSentence = (label: string) => label[0].toLowerCase() + label.slice(1);
+
+/**
+ * The ways in that aren't one person's, in words for the middle of a sentence; null when there are none.
+ * Who they let in isn't known here, so nobody can be promised to be out while there are any.
+ */
+export function otherWaysIn(access: Access[]): string | null {
+  const ways = access.filter((a) => a.type !== "user").map((a) => midSentence(a.label));
+  return ways.length === 0 ? null : ways.join(" and ");
+}
+
 export async function listAccess(groupId: string): Promise<Access[]> {
   const permissions = (await api.listPermissions(groupId)).filter((p) => !p.deleted);
   return permissions.map((p) => {
     const personal = p.type === "user" || p.type === "group";
     return {
       id: p.id,
-      label: p.type === "anyone" ? "Anyone with the Sheet's link" : p.displayName || p.emailAddress || p.domain || "Someone",
+      label: labelFor(p),
+      type: p.type,
       email: p.emailAddress,
       role: ROLES[p.role] ?? "Has access",
       removable: personal && p.role !== "owner",
@@ -59,6 +84,23 @@ const canEdit = (p: api.Permission) => p.role !== "reader" && p.role !== "commen
 
 const hasRole = (p: api.Permission, role: Role) => (role === "writer" ? canEdit(p) : !canEdit(p));
 
+/**
+ * The group's name as it goes into an email that comes from Google in the sender's name. Any editor can
+ * rename the group, in Google Sheets to anything, so a name that could pass for a message or a link is cut or left out.
+ */
+function nameInEmail(name: string): string | null {
+  const line = name
+    .normalize("NFKC") // look-alike dots become real ones
+    .replace(/(?!\u200d)\p{Cf}/gu, "") // invisible, except the joiner that emoji need
+    .replace(/[\s\p{Cc}]+/gu, " ")
+    .replaceAll('"', "'")
+    .trim();
+  const visible = line.replaceAll("\u200d", "");
+  if (!visible || /:\/\/|@|[\p{L}\p{N}\p{M}][.。][\p{L}\p{N}\p{M}]{2,}/u.test(visible)) return null;
+  const letters = [...line];
+  return letters.length > MAX_NAME ? `${letters.slice(0, MAX_NAME).join("")}…` : line;
+}
+
 /** Shares the Sheet. Always looks at who has access first, so nobody is emailed twice. */
 export async function shareGroup(
   group: { id: string; name: string },
@@ -70,6 +112,7 @@ export async function shareGroup(
   if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) {
     throw new InputError({ email: "Enter one email address, like name@gmail.com." });
   }
+  const checkSession = sameSession();
   const before = await api.listPermissions(group.id);
   const theirs = (list: api.Permission[]) =>
     list.find((p) => !p.deleted && p.emailAddress && mailbox(p.emailAddress) === mailbox(email));
@@ -77,10 +120,13 @@ export async function shareGroup(
   const existing = theirs(before);
   // An invitation never lowers what someone can already do.
   if (existing && (canEdit(existing) || role === "reader")) return "already";
+  const name = nameInEmail(group.name);
+  const called = name ? `"${name}"` : "a group";
   const invitation =
     role === "reader"
-      ? `See "${group.name}" on Even Up. You can look at its expenses, payments and balances, but not change them.`
-      : `Join "${group.name}" on Even Up to split shared costs.`;
+      ? `See ${called} on Even Up. You can look at its expenses, payments and balances, but not change them.`
+      : `Join ${called} on Even Up to split shared costs.`;
+  checkSession();
   try {
     if (existing) {
       await api.setRole(group.id, existing.id, role);
