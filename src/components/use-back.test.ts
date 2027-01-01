@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Moves later, like a browser, and skips entries that were added without the user touching the page. */
 function fakeWindow() {
-  const entries = [{ href: "/before", skip: false }, { href: "/group", skip: false }];
+  type Entry = { href: string; skip: boolean; state: unknown };
+  const entries: Entry[] = ["/before", "/group"].map((href) => ({ href, skip: false, state: null }));
   let at = 1;
   let touched = true;
-  const listeners: Record<string, (() => void)[]> = {};
-  const emit = (type: string) => listeners[type]?.forEach((l) => l());
+  const listeners: Record<string, ((event: object) => void)[]> = {};
+  const emit = (type: string, event = {}) => listeners[type]?.forEach((l) => l(event));
   const move = (to: number) =>
     setTimeout(() => {
       at = to;
@@ -19,11 +20,14 @@ function fakeWindow() {
         return entries[at].href;
       },
     },
-    addEventListener: (type: string, listener: () => void) => (listeners[type] ??= []).push(listener),
+    addEventListener: (type: string, listener: (event: object) => void) => (listeners[type] ??= []).push(listener),
     history: {
-      pushState: () => {
+      get state() {
+        return entries[at].state;
+      },
+      pushState: (state: unknown) => {
         entries[at].skip = !touched;
-        entries.splice(++at, Infinity, { href: entries[at - 1].href, skip: false });
+        entries.splice(++at, Infinity, { href: entries[at - 1].href, skip: false, state });
       },
       go: (n: number) => move(at + n),
     },
@@ -38,9 +42,14 @@ function fakeWindow() {
       emit("pointerup");
       vi.runAllTimers();
     },
+    /** Closes dialogs, but to a browser it isn't using the page. */
+    pressEscape: () => {
+      emit("keydown", { key: "Escape" });
+      vi.runAllTimers();
+    },
     /** How many of our entries are on top of the page. */
     depth: () => at - 1,
-    goTo: (href: string) => entries.splice(++at, Infinity, { href, skip: false }),
+    goTo: (href: string) => entries.splice(++at, Infinity, { href, skip: false, state: null }),
   };
 }
 
@@ -120,6 +129,25 @@ describe("the Back button with something open", () => {
     form.close();
     settle();
     expect(page.depth()).toBe(0);
+  });
+
+  // Escape answers the question too. Entries added then would be skipped, and the count would be wrong.
+  it("stays on the page when the question is answered with Escape", () => {
+    const question: ReturnType<typeof open>[] = [];
+    const form = open(() => {
+      setTimeout(() => question.push(open()));
+      return true;
+    });
+    pressBack();
+    page.pressEscape();
+    question[0].close();
+    settle();
+    pressBack();
+    expect([question.at(-1)?.open, page.location.href]).toEqual([true, "/group"]);
+    question.at(-1)?.close();
+    form.close();
+    settle();
+    expect(page.location.href).toBe("/group");
   });
 
   // React does this to every effect in development.
