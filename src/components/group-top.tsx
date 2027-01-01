@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { leaveDialogs } from "@/components/use-back";
 import { useGroup } from "@/components/use-group";
+import { useGroups } from "@/components/use-groups";
 import { useYou } from "@/components/use-you";
 import { useScrolledPast } from "@/components/use-scrolled-past";
 import type { Net } from "@/lib/balances";
@@ -36,6 +37,7 @@ export function GroupTitleBlock({
   onOpenPanel: (panel: Panel, opener: HTMLElement) => void;
 }) {
   const router = useRouter();
+  const { reload: reloadGroups } = useGroups();
   const { group, change, refresh, refreshing } = useGroup();
   const { id: groupId, canEdit, members } = group;
   const { you } = useYou();
@@ -73,8 +75,9 @@ export function GroupTitleBlock({
                 description="This moves the group's Google Sheet to your Drive trash, for everyone in the group. You can restore it from there for 30 days."
                 action={async () => {
                   await deleteGroup(groupId);
-                  leaveDialogs();
-                  router.replace("/");
+                  await reloadGroups(); // or the list would still show it
+                  await leaveDialogs();
+                  router.push("/");
                   notify("Group moved to your Drive trash");
                 }}
                 trigger={<Button variant="ghost" size="icon-sm" className="-mt-1.5 text-muted-foreground md:mt-1 md:pointer-coarse:-mt-1" aria-label="Delete group" />}

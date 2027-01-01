@@ -103,11 +103,13 @@ the user opened, then writes one row.
   the scroll. `use-keep-place.ts` does, per group in sessionStorage. Opening a group from a list starts at the top.
 - **Back closes what is open first** (`use-back.ts`). Every form and question on top of the page has a history
   entry with the same address, so it works on phones too. A form with typed text asks before closing, and while it
-  asks, Back means "keep editing". Nothing closes while it saves. When a dialog ends on another page (creating or
-  deleting a group), that page replaces the dialog's entry. Known limit: the entries outlive a reload, so after
-  reloading with a form or panel open, one press of Back does nothing visible.
-- Text typed in Share or Add a person isn't asked about, because it is still there when the panel opens again
-  (`use-draft.ts`, in memory only).
+  asks, Back means "keep editing". Nothing closes while it saves. Browsers skip entries added without the user
+  doing something on the page, which is why there is a spare one and why `history.back()` in a test proves little:
+  check with the browser's own button. Known limits: three presses in a row with nothing touched in between do leave
+  a form with typed text, and after reloading with a form or panel open, a press or two does nothing visible.
+- **People and Share stay in the page once opened**, hidden. So what was typed or chosen is still there when they
+  open again, and what happened to a change that was still saving is said in a notice.
+- Signing out clears the list of groups, which outlives the pages, so the next person doesn't see it.
 - **Jumps** to Balances and Expenses make no history entries and don't animate: the list can be very long.
 - **In the list of expenses** the month is a heading, so the date block shows the weekday instead. Payments
   aren't grouped and keep the month.

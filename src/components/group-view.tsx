@@ -46,7 +46,7 @@ export function GroupView() {
   useEffect(() => {
     if (!loaded) return;
     const found = groupsList.some((g) => g.id === group.id && g.name === group.name);
-    if (groupsList!.length > 0 && !found) void reloadGroups();
+    if (!found) void reloadGroups();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload at most once per id/name change; groupsList in deps would loop if Drive keeps returning a stale name
   }, [group.id, group.name, loaded, reloadGroups]);
 
@@ -78,6 +78,7 @@ export function GroupView() {
 
   const closePanel = useCallback(() => {
     if (pushedPanel.current) {
+      pushedPanel.current = false; // going back takes a moment, and must not happen twice
       window.history.back();
       return;
     }

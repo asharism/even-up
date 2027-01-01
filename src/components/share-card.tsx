@@ -17,10 +17,9 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useDraft } from "@/components/use-draft";
 import { useGroup } from "@/components/use-group";
 import { useRemote } from "@/components/use-remote";
-import { useSubmit } from "@/components/use-submit";
+import { isHidden, useSubmit } from "@/components/use-submit";
 import { InputError } from "@/lib/errors";
 import {
   type Access,
@@ -86,7 +85,7 @@ const HINTS: Record<Role, string> = {
 function Invite({ link }: { link: string }) {
   const { group, refresh } = useGroup();
   const { data: access, error, reload } = useRemote(useCallback(() => listAccess(group.id), [group.id]));
-  const [email, setEmail] = useDraft(`share-email:${group.id}`);
+  const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("writer");
   const [result, setResult] = useState("");
   const { errors, setErrors, pending, submit, formRef } = useSubmit();
@@ -104,7 +103,9 @@ function Invite({ link }: { link: string }) {
           submit(async () => {
             try {
               const outcome = await shareGroup(group, email, link, role);
-              setResult(resultMessage(outcome, email, role));
+              const message = resultMessage(outcome, email, role);
+              setResult(message);
+              if (isHidden(formRef.current)) notify(message);
               setEmail("");
               setRole("writer");
               await reload();

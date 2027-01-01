@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { notify } from "@/components/notice";
 import { AppError, GoogleError, InputError } from "@/lib/errors";
 import type { Errors } from "@/lib/validation";
 
@@ -13,6 +14,9 @@ function toErrors(error: unknown): Errors {
   console.error(error);
   return { form: "Something went wrong in Even Up, so this may not be saved. Reload the page to check." };
 }
+
+/** Still there, but in a closed panel. */
+export const isHidden = (form: HTMLElement | null) => form !== null && form.getClientRects().length === 0;
 
 /** Runs a change, tracks pending state and moves focus to the first invalid field. */
 export function useSubmit() {
@@ -33,7 +37,10 @@ export function useSubmit() {
         setErrors({});
         onSaved?.();
       } catch (error) {
-        setErrors(toErrors(error));
+        const errors = toErrors(error);
+        setErrors(errors);
+        // In a panel closed meanwhile it would only be seen once that is opened again.
+        if (errors.form && isHidden(formRef.current)) notify(errors.form, false);
       }
     });
   }

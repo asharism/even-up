@@ -5,7 +5,7 @@ import { useAuthStatus } from "@/components/sign-in";
 import { AppError } from "@/lib/errors";
 
 /** Refreshing under an open dialog could remove the row it belongs to, and what was typed with it. */
-export const dialogOpen = () => document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
+export const dialogOpen = () => document.querySelector('[role="dialog"]:not([hidden]), [role="alertdialog"]') !== null;
 
 /**
  * Loads data from Google after signing in, when the window gets focus and on `reload`. A failed
@@ -16,6 +16,15 @@ export function useRemote<T>(load: () => Promise<T>) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<AppError | null>(null);
   const [loading, setLoading] = useState(true);
+  // The next person to sign in here must not see any of it, not even while theirs loads.
+  const [lastStatus, setLastStatus] = useState(status);
+  if (status !== lastStatus) {
+    setLastStatus(status);
+    if (status === "signed-out") {
+      setData(null);
+      setError(null);
+    }
+  }
   const latest = useRef(0);
   // Share's access list never loads if the first fetch is skipped while its panel is opening on focus.
   const hadData = useRef(false);
@@ -44,6 +53,10 @@ export function useRemote<T>(load: () => Promise<T>) {
   }, [load]);
 
   useEffect(() => {
+    if (status === "signed-out") {
+      latest.current++; // one still on its way must not bring it back
+      hadData.current = false;
+    }
     if (status !== "signed-in") return;
     const refresh = () => {
       if (dialogOpen() && hadData.current) return;

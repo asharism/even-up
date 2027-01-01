@@ -124,8 +124,6 @@ export function PaymentsSection() {
   if (members.length <= 1) return null;
 
   const visible = expanded ? payments : payments.slice(0, 3);
-  const showMore =
-    !expanded && (payments.length > 3 || (payments.length > 0 && payments.length <= 3));
 
   return (
     <section>
@@ -167,7 +165,7 @@ export function PaymentsSection() {
                 </li>
               ))}
             </ul>
-            {showMore && (
+            {!expanded && (
               <Button
                 variant="ghost"
                 className={cn("mt-2 w-full", payments.length <= 3 && "md:hidden")}
@@ -197,5 +195,3 @@ function PaymentRow({ payment, people }: { payment: Payment; people: People }) {
     </>
   );
 }
-
-export { listRowClass };
