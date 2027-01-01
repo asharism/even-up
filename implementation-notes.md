@@ -59,6 +59,11 @@ the user opened, then writes one row.
   `'unsafe-inline'`. Google doesn't publish a CSP for Picker; the list came from watching it load. Scripts from
   `apis.google.com` are limited to `/js/api.js` and `/_/scs/`, so that a page with injected HTML couldn't load others
   from there. The price: if Google moves them, choosing a file breaks until the policy is changed.
+- **Hosts:** Netlify, and Cloudflare Workers static assets with no Worker script (`wrangler.jsonc`). Both read
+  `out/_headers`, but Cloudflare drops a line over 2,000 characters with only a warning, so the build stops first. Where
+  they differ: Cloudflare redirects `/group.html` to `/group` (307, keeping the query), and doesn't correct `/GROUP`.
+  Both make browsers check every file again on each visit, hashed ones too. Wrangler is a pinned `npx` command, because
+  as a dependency it would add about 90 packages to every install. The price: the lockfile doesn't cover it.
 
 ## Decisions not in the spec
 

@@ -4,7 +4,8 @@ This sets up your own copy of Even Up, from nothing to a working site. You need:
 
 - a Google account, for the Google Cloud project
 - [Node.js](https://nodejs.org/) 22 or newer, and [Git](https://git-scm.com/)
-- a [Netlify](https://www.netlify.com/) account, or another host for static files, to put it online
+- a [Netlify](https://www.netlify.com/) or [Cloudflare](https://www.cloudflare.com/) account, or another host for static
+  files, to put it online
 
 There is no server or database to run. See [Security and privacy](README.md#security-and-privacy) for what that
 does and doesn't protect.
@@ -187,10 +188,46 @@ environment variable called `SECRETS_SCAN_SMART_DETECTION_OMIT_VALUES`
 ([Netlify's guide](https://docs.netlify.com/manage/security/secret-scanning/)). Don't turn scanning off, and don't
 mark the three settings as secret in Netlify.
 
+### Or on Cloudflare Workers
+
+Cloudflare can serve the same files instead. `wrangler.jsonc` already has the name `even-up`, the folder (`out`) and
+how addresses work. There is no Worker script, so visits are free and unlimited.
+
+1. [Create a Cloudflare account](https://dash.cloudflare.com/sign-up) and confirm your email address.
+2. Open **Workers & Pages** and look at **Your subdomain**. Your site's address will be
+   `https://even-up.YOUR-SUBDOMAIN.workers.dev`, so **this name is public**: if it contains your name or email address,
+   press **Change** before you go on. Changing it later changes the site's address.
+3. Press **Create application**, choose GitHub or GitLab, and select your copy of the repository. Set:
+
+   | Setting | Value |
+   | --- | --- |
+   | Name | `even-up`, the same as `name` in `wrangler.jsonc`, or the build fails |
+   | Build command | `npm run build` |
+   | Deploy command | `npm run deploy` |
+   | Build variables | The three settings from [step 2](#2-set-up-google-cloud) |
+
+   The three settings must be **build** variables (later under **Settings > Build > Build variables and secrets**), not the
+   Worker's own **Variables and Secrets**. They are built into the site, so build again after changing them.
+4. Under **Settings > Build > Branch control**, turn off **Enable Preview Builds**. Google would refuse to sign anyone
+   in at a preview's address.
+5. Add your site's address in Google Cloud, in both places:
+
+   | Where | What to add |
+   | --- | --- |
+   | The **OAuth client**'s **Authorized JavaScript origins** ([step D](#d-create-the-client-id)) | `https://even-up.YOUR-SUBDOMAIN.workers.dev` |
+   | The **API key**'s **Websites** ([step E](#e-create-and-restrict-the-api-key)) | `https://even-up.YOUR-SUBDOMAIN.workers.dev/*` |
+
+To deploy from your computer instead, fill in `.env.local` ([step 3](#3-run-it-on-your-computer)) and run
+`npm run build && npm run deploy`. The first time, it opens Cloudflare's sign-in page.
+
+Cloudflare reads `out/_headers` too, but leaves out any line over 2,000 characters. The build stops if the
+Content-Security-Policy gets that long. Use your site's address wherever this guide has
+`https://YOUR-SITE.netlify.app`, and don't turn on Cloudflare's Web Analytics or Zaraz for it: they add scripts.
+
 ### Another host
 
 Any host for static files can work. Run `npm run build` with the three settings in place and publish the `out`
-folder. The host must do two things that Netlify does by itself:
+folder. The host must do two things that Netlify and Cloudflare Workers do by themselves:
 
 - open `out/group.html` for the address `/group`
 - send the headers in `out/_headers`. Many hosts ignore that file, and then the site runs **without** its
@@ -256,7 +293,7 @@ Google's own wording changes, so look for the code or the general sense.
 ## Keeping it safe
 
 - Keep both limits on the API key (your websites, and only Google Picker API), and no wider scope than `drive.file`.
-- Protect the Google, Netlify and repository accounts with two-step verification. Anyone who gets into them can
+- Protect the Google, hosting and repository accounts with two-step verification. Anyone who gets into them can
   change what your site does for everyone who uses it.
 - To get a newer version, pull the changes into your copy and let Netlify deploy it. Ask people to reload
   Even Up afterwards.

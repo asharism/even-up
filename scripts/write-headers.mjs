@@ -1,5 +1,5 @@
-// Writes out/_headers for Netlify. The Content-Security-Policy lists a hash of every inline script
-// Next.js put in the exported pages, so no other inline script can run.
+// Writes out/_headers, which Netlify and Cloudflare Workers both read. The Content-Security-Policy lists
+// a hash of every inline script Next.js put in the exported pages, so no other inline script can run.
 import { createHash } from "node:crypto";
 import { globSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -27,15 +27,25 @@ const policy = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-writeFileSync(
-  "out/_headers",
-  `/*
+const headers = `/*
   Content-Security-Policy: ${policy}
   Cross-Origin-Opener-Policy: same-origin-allow-popups
   Permissions-Policy: camera=(), geolocation=(), microphone=()
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
-`,
-);
+`;
+
+// Cloudflare leaves out a longer line or a later rule with only a warning. That line is the policy above.
+const lines = headers.split("\n");
+const longest = Math.max(...lines.map((line) => line.length));
+const rules = lines.filter((line) => /^\S/.test(line)).length;
+if (longest > 2000 || rules > 100) {
+  console.error(
+    `out/_headers has a line of ${longest} characters and ${rules} rules. Cloudflare allows 2,000 characters a line and 100 rules.`,
+  );
+  process.exit(1);
+}
+
+writeFileSync("out/_headers", headers);
 console.log(`Wrote out/_headers with ${hashes.size} inline script hashes.`);
