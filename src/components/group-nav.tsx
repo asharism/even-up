@@ -16,7 +16,10 @@ import { cn } from "@/lib/utils";
 
 export function jumpToBalances() {
   window.scrollTo(0, 0);
-  document.getElementById("balances")?.focus({ preventScroll: true });
+  const heading = document.getElementById("balances");
+  // Warnings above it can fill a phone.
+  if (heading && heading.getBoundingClientRect().top > window.innerHeight / 2) heading.scrollIntoView();
+  heading?.focus({ preventScroll: true });
 }
 
 export function jumpToExpenses() {

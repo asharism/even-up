@@ -44,8 +44,8 @@ export function AccountMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
         {variant === "rail" && "Account"}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuLabel>Theme</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+          <DropdownMenuLabel>Theme</DropdownMenuLabel>
           <DropdownMenuRadioItem closeOnClick value="light">
             Light
           </DropdownMenuRadioItem>
@@ -56,7 +56,7 @@ export function AccountMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
             System
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
-        {status === "signed-in" && (
+        {status !== "signed-out" && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem closeOnClick onClick={signOut}>

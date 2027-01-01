@@ -9,7 +9,7 @@ import { LoadProblem } from "@/components/load-problem";
 import { Loading } from "@/components/loading";
 import { notify } from "@/components/notice";
 import { OpenShared } from "@/components/open-shared";
-import { RequireSignIn } from "@/components/sign-in";
+import { RequireSignIn, SetupAlert } from "@/components/sign-in";
 import { GroupContext } from "@/components/use-group";
 import { useRemote } from "@/components/use-remote";
 import { changeGroup } from "@/lib/change";
@@ -54,6 +54,7 @@ function GroupLoader({ id }: { id: string }) {
   if (error instanceof GoogleError && error.kind === "no-access") {
     return (
       <AppFrame back groupId={id}>
+        <SetupAlert />
         <OpenShared groupId={id} onOpened={reload} />
       </AppFrame>
     );

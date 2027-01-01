@@ -44,13 +44,15 @@ function DialogContent({
   children,
   showCloseButton = true,
   side = false,
+  keepMounted,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
   side?: boolean
+  keepMounted?: boolean
 }) {
   return (
-    <DialogPortal>
+    <DialogPortal keepMounted={keepMounted}>
       <DialogOverlay
         className={side ? "md:bg-black/10 md:backdrop-blur-none md:dark:bg-black/40" : undefined}
       />

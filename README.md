@@ -131,7 +131,7 @@ it runs. It is offered at the top of the page until you take it or say **Not now
 </p>
 
 The same app fits a small phone and a wide screen. On a phone, **Add expense** and the parts of the group are in a
-bar at the bottom, by your thumb. On a computer, your groups stay at the left. When you scroll down a group, a
+bar at the bottom, by your thumb. On a wide screen, an open group has your other groups at its left. When you scroll down a group, a
 small header keeps its name and where you stand in view. Your browser's Back button closes what is open first,
 and asks before it drops an expense or a payment you were typing.
 

@@ -15,8 +15,8 @@ export function NewGroupButton({ trigger, children }: { trigger: ReactElement; c
       submitLabel="Create group"
       action={async (name) => {
         const id = await createGroup(name, window.location.origin);
-        leaveDialogs();
-        router.replace(`/group?id=${id}`);
+        await leaveDialogs();
+        router.push(`/group?id=${id}`);
       }}
       trigger={trigger}
     >
