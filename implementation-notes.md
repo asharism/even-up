@@ -146,7 +146,10 @@ the user opened, then writes one row.
   by a timer, so a computer that slept can't miss it. An expired token can stay in storage until that next use.
 - **A sign-out also stores its time** in `localStorage`, and a token from before it isn't restored. The message to
   other tabs can't reach one that is closed or unloaded, and browsers bring `sessionStorage` back with such a tab.
-  If the clock is set back after a sign-out, reloading asks for a sign-in until it has caught up.
+  If the clock is set back after a sign-out, reloading asks for a sign-in until it has caught up. If it is set back
+  between a sign-in and a sign-out elsewhere, a reopened tab can still come back signed in, for what is left of its hour.
+- **The account is looked up again after a reload** (`RequireSignIn`), so that the same person can carry on when the
+  session expires. If Google refuses the kept token at once, it can't be, and the page says it started over.
 - **Copies:** browsers copy `sessionStorage` into a duplicated tab, and into one a page opens with an opener. The
   app's only such links, to Google Sheets, use `noreferrer`, which also means no opener.
 - **No flash:** the exported home page is the sign-in screen. An inline script hides it when a token is kept, and

@@ -100,6 +100,8 @@ export function RequireSignIn({ forGroup, children }: { forGroup?: boolean; chil
   // By now React knows whether someone is signed in. See RESTORING_SCRIPT.
   useEffect(() => {
     delete document.documentElement.dataset.restoring;
+    // As after signing in: known from now on, for when this session expires.
+    if (auth.getStatus() === "signed-in") getAccountId().catch(() => {});
   }, []);
   if (!config.clientId) {
     return (
