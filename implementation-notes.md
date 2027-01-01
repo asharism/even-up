@@ -259,6 +259,8 @@ the user opened, then writes one row.
   is off can't be drawn. It is always olive, whatever the theme. It doesn't mention expenses on hold.
 - The file is made right after each switch, because Safari only shares directly after a tap. Until it matches the
   switches the button is off, so an older picture with more in it can't be sent.
+- Only the first font is waited for, and a failure doesn't matter: its fallback is a local Arial, and where that is
+  missing the browser fails the whole list, so there would be no picture.
 - The preview is the canvas itself: the Content-Security-Policy allows no `blob:` images, and needed no change.
 
 ## The olive accent
