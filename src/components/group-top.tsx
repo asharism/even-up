@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftIcon, PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon, UserPlusIcon, UsersIcon } from "lucide-react";
+import { ArrowLeftIcon, ChartColumnIcon, PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon, UserPlusIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type RefObject } from "react";
@@ -23,7 +23,7 @@ import { shareTarget, tourTarget } from "@/lib/tour";
 import { cn } from "@/lib/utils";
 import { describeStanding, heldNote } from "@/lib/you";
 
-type Panel = "people" | "share";
+type Panel = "people" | "share" | "recap";
 
 export function GroupTitleBlock({
   sentinelRef,
@@ -120,6 +120,17 @@ export function GroupTitleBlock({
             <p className="text-lg text-muted-foreground">{describeStanding(group, nets, you)}</p>
           )}
         </div>
+        {!isNew && (
+          <Button
+            {...tourTarget("recap")}
+            variant="outline"
+            className="h-9 self-start"
+            onClick={(e) => onOpenPanel("recap", e.currentTarget)}
+          >
+            <ChartColumnIcon data-icon="inline-start" />
+            Recap
+          </Button>
+        )}
         <div ref={sentinelRef} className="pointer-events-none absolute right-0 bottom-0 left-0 h-12" aria-hidden="true" />
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2 max-md:hidden">

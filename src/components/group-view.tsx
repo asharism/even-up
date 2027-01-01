@@ -10,6 +10,7 @@ import { GroupNav } from "@/components/group-nav";
 import { PeoplePanel, SharePanel } from "@/components/group-panel";
 import { CompactGroupHeader, GroupTitleBlock } from "@/components/group-top";
 import { peopleDescription, PeopleBody } from "@/components/members-card";
+import { RecapPanel } from "@/components/recap";
 import { SectionHeading } from "@/components/section-heading";
 import { SetupAlert } from "@/components/sign-in";
 import { SheetAlerts } from "@/components/sheet-alerts";
@@ -20,7 +21,7 @@ import { useKeepPlace } from "@/components/use-keep-place";
 import { useYou } from "@/components/use-you";
 import { netBalances } from "@/lib/balances";
 
-type Panel = "people" | "share";
+type Panel = "people" | "share" | "recap";
 
 export function GroupView() {
   const { group } = useGroup();
@@ -29,7 +30,11 @@ export function GroupView() {
   const panelParam = params.get("panel");
   const isNew = expenses.length + payments.length + group.badRows.length === 0;
   const panel: Panel | null =
-    panelParam === "share" ? "share" : panelParam === "people" && !isNew ? "people" : null;
+    panelParam === "share"
+      ? "share"
+      : (panelParam === "people" || panelParam === "recap") && !isNew
+        ? panelParam
+        : null;
   const { reload: reloadGroups, data: groupsList } = useGroups();
   const sentinelRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -66,7 +71,7 @@ export function GroupView() {
 
   const openPanel = useCallback(
     (next: Panel, opener: HTMLElement) => {
-      if (next === "people" && isNew) return;
+      if (next !== "share" && isNew) return;
       openerRef.current = opener;
       const url = new URL(window.location.href);
       url.searchParams.set("panel", next);
@@ -143,6 +148,7 @@ export function GroupView() {
       )}
       <ExpenseList isNew={isNew} />
       <PeoplePanel open={panel === "people"} onOpenChange={onPanelOpenChange} finalFocus={panelFinalFocus} />
+      <RecapPanel open={panel === "recap"} onOpenChange={onPanelOpenChange} finalFocus={panelFinalFocus} />
       <SharePanel open={panel === "share"} onOpenChange={onPanelOpenChange} finalFocus={panelFinalFocus} />
     </AppFrame>
   );

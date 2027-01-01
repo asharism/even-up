@@ -143,6 +143,31 @@ and asks before it drops an expense or a payment you were typing.
 
 Even Up follows your device's light or dark setting, or you can choose one under **Account**.
 
+### Look back with a Recap
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/recap-dark.webp">
+    <img src="docs/images/recap-light.webp" width="300" alt="A Recap card with the biggest expenses of Lake cabin. Each has its date, its full amount and your part of it.">
+  </picture>
+  &nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/summary-dark.webp">
+    <img src="docs/images/summary-light.webp" width="300" alt="The preview of a picture to share, with the group's name, dates, total and busiest day. My share and Biggest expenses are switched off.">
+  </picture>
+</p>
+
+Press **Recap** under your balance for a group at a glance, one card at a time or all on one page: your share of the
+total, the biggest expenses and your part of each, what you paid up front for others, the busiest month or day, what
+keeps coming up, the payments, and where you stand today. Choose this year, last year or all time. Expenses on hold
+aren't counted. Viewers, and anyone who hasn't said who they are, see only the cards about the whole group.
+
+**Share a summary** at the end makes a picture to send. You always see it first. It has the group's name, the period,
+the total, the number of expenses and the busiest month or day. Your share and the biggest expenses are added only if
+you switch them on, and Even Up never adds anyone's name, balance or payments. A description you typed is shown as it is.
+The picture is made in your browser: nothing is uploaded, and there is no public link. Where a browser can't share
+pictures, you download it instead.
+
 <!-- New features: add a "###" section here, above "Security and privacy". -->
 
 ## Security and privacy

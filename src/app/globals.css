@@ -3,6 +3,8 @@
 @import "./shadcn-variants.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Small phones, and any phone on its side. */
+@custom-variant short (@media (max-height: 42rem));
 
 @theme inline {
   --color-background: var(--background);

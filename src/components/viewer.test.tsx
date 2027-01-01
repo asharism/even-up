@@ -4,6 +4,7 @@ import { ExpenseBody } from "@/components/expense-dialog";
 import { GroupView } from "@/components/group-view";
 import { HomeView } from "@/components/home-view";
 import { PeopleBody } from "@/components/members-card";
+import { RecapBody } from "@/components/recap";
 import { AccessList, removalText, ShareBody } from "@/components/share-card";
 import { GroupsContext } from "@/components/use-groups";
 import { GroupContext } from "@/components/use-group";
@@ -157,6 +158,7 @@ describe("what a viewer sees in a group", () => {
       "button:People",
       "button:People",
       "button:People",
+      "button:Recap",
       "button:Refresh",
       "button:Sheet",
       "button:Sheet",
@@ -229,6 +231,31 @@ describe("the list of groups", () => {
   });
 });
 
+describe("the Recap", () => {
+  const expenses = [1, 2, 3].map((i) => ({ ...groupBase.expenses[0], id: `r${i}`, date: `2026-0${i}-01` }));
+  const group = { ...groupBase, expenses, canEdit: false } satisfies Group;
+  const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+  // `useYou` knows nobody while rendering to text, so what a known person sees is tested in recap.test.ts.
+  it("has the same figures as cards and on one page, and nothing personal for a viewer", () => {
+    for (const onePage of [false, true]) {
+      const text = words(render(group, <RecapBody startOnePage={onePage} />));
+      expect(text).toContain("$150.00 across 3 expenses");
+      for (const title of ["The biggest expenses", "What keeps coming up", "Settling up"]) expect(text).toContain(title);
+      expect(text).toContain("Share a summary");
+      expect(text).not.toMatch(/\byou(r)?\b/i);
+      expect(text).not.toMatch(/Ana|\bBo\b/);
+    }
+  });
+
+  it("is a friendly note, still with the periods, when there is little to tell", () => {
+    const text = words(render({ ...group, expenses: expenses.slice(1) }, <RecapBody />));
+    expect(text).toContain("at least three expenses");
+    expect(text).toContain("All time");
+    expect(text).not.toMatch(/Share a summary|across/);
+  });
+});
+
 describe("what the tour points at", () => {
   // A step whose target is missing is left out silently, so a renamed one would go unnoticed.
   const stepsOn = (html: string, place: Place) =>
@@ -244,10 +271,10 @@ describe("what the tour points at", () => {
 
   it("is all there in a group", () => {
     expect(stepsOn(render({ ...groupBase, canEdit: true }), group(true))).toEqual(
-      ["people", "add-expense", "share", "sheet", "balances", "settle", "record", "expense"],
+      ["people", "add-expense", "share", "sheet", "recap", "balances", "settle", "record", "expense"],
     );
     expect(stepsOn(render({ ...groupBase, canEdit: false }), group(false))).toEqual(
-      ["viewer", "sheet", "balances", "settle", "expense"],
+      ["viewer", "sheet", "recap", "balances", "settle", "expense"],
     );
     const shareless = render({ ...groupBase, canEdit: true, canShare: false });
     expect(stepsOn(shareless, group(true)).slice(2, 4)).toEqual(["link", "sheet"]);
